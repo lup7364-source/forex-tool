@@ -126,6 +126,38 @@
           <div id="listaCalculadora"></div>
         </div>
       </div>
+            <div class="divider"></div>
+
+      <button id="btnEstrategiaPJ1" class="btn btn-secondary btn-block">Estrategia PJ1</button>
+
+      <div id="estrategiaPJ1" class="reveal" style="display:none;">
+        <div class="candle-info">
+          <span class="candle-label">Estrategia PJ1 · TP 8 pips / SL 7 pips · solo señales nuevas</span>
+        </div>
+
+        <div class="score-row">
+          <span class="score-label">Porcentaje de éxito</span>
+          <span id="pj1Porcentaje" class="score-value"></span>
+        </div>
+        <p id="pj1Detalle" class="msg msg-loading"></p>
+
+        <div class="score-row">
+          <span class="score-label">Exitosos</span>
+          <span id="pj1Exitosos" class="score-value" style="color:var(--teal);"></span>
+        </div>
+        <div class="score-row">
+          <span class="score-label">Fallidos</span>
+          <span id="pj1Fallidos" class="score-value" style="color:var(--rose);"></span>
+        </div>
+        <div class="score-row">
+          <span class="score-label">Pendientes</span>
+          <span id="pj1Pendientes" class="score-value"></span>
+        </div>
+
+        <p id="pj1Mensaje" class="msg msg-loading"></p>
+        <div id="pj1Contenedor"></div>
+      </div>
+
     </section>
 
   </main>
@@ -261,5 +293,6 @@
   <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="app.js?v=18"></script>
+    <script src="estrategia_pj1.js?v=1"></script>
 </body>
 </html>

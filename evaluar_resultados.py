@@ -1,8 +1,14 @@
 """
-Evalúa cada punto marcado (manual o automático) contra el TP/SL calculado
-a partir de las bandas de Bollinger de su propia vela, revisando las velas
-futuras para ver si tocó primero el Take Profit (exitoso) o el Stop Loss
-(fallido). Guarda el resultado en points.resultado.
+Evalúa cada punto marcado (manual o automático) revisando las velas futuras
+para ver si tocó primero el Take Profit (exitoso) o el Stop Loss (fallido).
+Guarda el resultado en points.resultado.
+
+Qué TP y SL usa cada punto:
+  * Puntos NUEVOS (por ejemplo Estrategia PJ1): usan el TP y el SL que quedaron
+    guardados en el propio punto al detectarse (columnas points.tp y points.sl).
+  * Puntos ANTIGUOS (sin TP/SL guardados): siguen evaluándose con la regla
+    original, calculada con las bandas de Bollinger de su propia vela.
+    No se cambia nada de cómo se evalúan.
 
 Solo revisa los puntos que todavía no tienen resultado (o están "pendiente"),
 y solo trae las velas desde el punto más antiguo por resolver.
@@ -22,6 +28,7 @@ MAX_VELAS_ADELANTE = 200
 
 
 def calcular_tp_sl(direccion, vela):
+    """Regla original (puntos antiguos): distancia basada en las bandas de Bollinger."""
     v = vela["variables"]
     bb_up, bb_mid, bb_dw = v["BB_UP"], v["BB_MID"], v["BB_DW"]
     close = vela["close"]
@@ -55,12 +62,25 @@ def simular_resultado(direccion, tp, sl, velas_futuras):
     return "pendiente"  # aún no se resuelve dentro del rango revisado
 
 
+def obtener_tp_sl(punto, vela):
+    """TP y SL del punto: los guardados si existen; si no, la regla original.
+    Devuelve (None, None) si no se pueden determinar."""
+    tp, sl = punto.get("tp"), punto.get("sl")
+    if tp is not None and sl is not None:
+        return float(tp), float(sl)
+
+    # Punto antiguo: regla original (necesita las bandas de Bollinger de su vela)
+    if not vela.get("variables") or "BB_UP" not in vela["variables"]:
+        return None, None
+    return calcular_tp_sl(punto["direccion"], vela)
+
+
 def evaluar(symbol, timeframe):
     print("Trayendo puntos sin resolver...")
     puntos = db.seleccionar_todo(
         "points",
         {
-            "select": "id,candle_id,direccion,resultado,candles(id,symbol,timeframe,timestamp)",
+            "select": "id,candle_id,direccion,resultado,tp,sl,candles(id,symbol,timeframe,timestamp)",
             "or": "(resultado.is.null,resultado.eq.pendiente)",
             "order": "id.asc",
         },
@@ -99,10 +119,10 @@ def evaluar(symbol, timeframe):
             continue
 
         vela = velas[i]
-        if not vela.get("variables") or "BB_UP" not in vela["variables"]:
+        tp, sl = obtener_tp_sl(punto, vela)
+        if tp is None or sl is None:
             continue
 
-        tp, sl = calcular_tp_sl(punto["direccion"], vela)
         futuras = velas[i + 1 : i + 1 + MAX_VELAS_ADELANTE]
         resultado = simular_resultado(punto["direccion"], tp, sl, futuras)
 

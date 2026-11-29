@@ -8,12 +8,19 @@ misma condición que tu indicador de TradingView (V01.pine):
   BEAR POINT = el precio cruza HACIA ABAJO la banda superior de Bollinger
                Y el RSI está bajando (comparado con la vela anterior)
 
+Estrategia PJ1: es esta misma señal, pero con salidas fijas:
+  * TP fijo de 8 pips y SL fijo de 7 pips, medidos desde el Entry (cierre de la
+    vela de la señal). Compra: TP arriba y SL abajo. Venta: al revés.
+  * SOLO se crean puntos PJ1 de velas desde PJ1_ACTIVA_DESDE en adelante. Los
+    puntos anteriores no se tocan ni se reevalúan.
+
 Qué hace con cada punto detectado:
-  1. Lo GUARDA en la tabla `points` (tipo "auto", con su dirección buy/sell).
-     Después evaluar_resultados.py lo marca como exitoso/fallido al revisar
-     si el precio tocó primero el TP o el SL.
-  2. Manda el aviso a Telegram, pero solo si la vela es reciente (para no
-     llenarte de avisos por velas viejas).
+  1. Lo GUARDA en la tabla `points` (tipo "auto", estrategia "PJ1", con su
+     dirección buy/sell y su TP y SL). Después evaluar_resultados.py lo marca
+     como exitoso/fallido al revisar si el precio tocó primero el TP o el SL.
+  2. Manda el aviso a Telegram ("Estrategia PJ1 detectada" + su porcentaje de
+     éxito), pero solo si la vela es reciente (para no llenarte de avisos por
+     velas viejas).
 
 Uso normal (lo hace el workflow cada 15 min): revisa las velas con
 notificado = false.
@@ -51,6 +58,16 @@ SYMBOL = "AUDUSD"
 TIMEFRAME = "M15"
 
 TIPO_PUNTO_AUTOMATICO = "auto"
+
+# ---- Estrategia PJ1 ----
+ESTRATEGIA_CODIGO = "PJ1"             # se guarda en points.estrategia
+ESTRATEGIA_NOMBRE = "Estrategia PJ1"  # así se muestra en Telegram
+TP_PIPS = 8                           # take profit fijo, en pips, desde el Entry
+SL_PIPS = 7                           # stop loss fijo, en pips, desde el Entry
+# Solo se crean puntos PJ1 de velas desde esta fecha (hora del bróker, lunes de
+# apertura). Cualquier vela anterior se marca como revisada sin crear nada.
+PJ1_ACTIVA_DESDE = datetime(2026, 11, 30, 0, 0)
+MUESTRA_PEQUENA = 30                  # con menos evaluadas que esto, el aviso lo indica
 EDAD_MAXIMA_AVISO_MIN = 90  # solo se avisa por Telegram si la vela tiene menos de esto
 
 COLUMNAS_VELA = "id,timestamp,close,notificado,variables"
@@ -141,7 +158,58 @@ def pip_size():
     return 0.01 if "JPY" in SYMBOL.upper() else 0.0001
 
 
-def texto_aviso(vela, punto):
+def aplicar_salidas_pj1(punto, entry):
+    """Reemplaza el TP y el SL de la señal por los fijos de PJ1 (desde el Entry)."""
+    pip = pip_size()
+    if punto["direccion"] == "buy":
+        tp = entry + TP_PIPS * pip
+        sl = entry - SL_PIPS * pip
+    else:
+        tp = entry - TP_PIPS * pip
+        sl = entry + SL_PIPS * pip
+    return {**punto, "tp": round(tp, 5), "sl": round(sl, 5)}
+
+
+def fila_punto_pj1(vela, punto):
+    return {
+        "candle_id": vela["id"],
+        "tipo": TIPO_PUNTO_AUTOMATICO,
+        "direccion": punto["direccion"],
+        "nota": f"AUTO · {ESTRATEGIA_NOMBRE} · {punto['tipo']} (TP {TP_PIPS} / SL {SL_PIPS})",
+        "estrategia": ESTRATEGIA_CODIGO,
+        "tp": punto["tp"],
+        "sl": punto["sl"],
+        "tp_pips": float(TP_PIPS),
+    }
+
+
+def texto_exito_pj1():
+    """Porcentaje de éxito de PJ1 según los puntos PJ1 ya resueltos (exitoso/fallido)."""
+    try:
+        filas = db.seleccionar_todo(
+            "points",
+            {
+                "select": "id,resultado",
+                "estrategia": f"eq.{ESTRATEGIA_CODIGO}",
+                "resultado": "in.(exitoso,fallido)",
+            },
+        )
+    except Exception as error:  # el aviso es lo prioritario: nunca debe bloquearse por esto
+        print(f"Aviso: no se pudo calcular el porcentaje de éxito: {error}")
+        return "Éxito PJ1: no disponible"
+
+    evaluadas = len(filas)
+    if evaluadas == 0:
+        return "Éxito PJ1: sin datos todavía (0 evaluadas)"
+
+    exitosas = sum(1 for f in filas if f["resultado"] == "exitoso")
+    texto = f"Éxito PJ1: {100 * exitosas / evaluadas:.1f}% ({exitosas} de {evaluadas} evaluadas)"
+    if evaluadas < MUESTRA_PEQUENA:
+        texto += " · muestra pequeña"
+    return texto
+
+
+def texto_aviso(vela, punto, texto_exito):
     emoji = "🟢" if punto["direccion"] == "buy" else "🔴"
     pip = pip_size()
     etp = abs(vela["close"] - punto["tp"]) / pip  # expected TP en pips
@@ -150,14 +218,15 @@ def texto_aviso(vela, punto):
     fecha_hora = parsear_timestamp(vela["timestamp"]).strftime("%Y-%m-%d %H:%M")
 
     return (
-        f"{emoji} {punto['tipo']} detectado\n"
+        f"{emoji} {ESTRATEGIA_NOMBRE} detectada ({punto['tipo']})\n"
         f"{SYMBOL} {TIMEFRAME} — {fecha_hora}\n"
         f"Entry: {vela['close']:.5f}\n"
         f"TP: {punto['tp']:.5f}\n"
         f"SL: {punto['sl']:.5f}\n"
         f"ETP: {etp:.1f} pips\n"
         f"ESL: {esl:.1f} pips\n"
-        f"RSI: {punto['rsi']:.2f}"
+        f"RSI: {punto['rsi']:.2f}\n"
+        f"{texto_exito}"
     )
 
 
@@ -241,24 +310,32 @@ def revisar_velas_nuevas():
         if vela.get("notificado"):
             continue  # ya revisada antes (solo está en la lista como contexto)
 
+        ts_vela = parsear_timestamp(vela["timestamp"])
+        if ts_vela < PJ1_ACTIVA_DESDE:
+            # Vela anterior al inicio de PJ1: se marca como revisada sin crear ningún punto.
+            marcar_revisadas.append(vela["id"])
+            continue
+
         anterior = velas[i - 1] if i > 0 else None
         punto = detectar_punto(vela, anterior)
+        if punto:
+            punto = aplicar_salidas_pj1(punto, vela["close"])
         aviso_ok = True
 
         if punto:
             clave = (vela["id"], punto["direccion"])
             if clave not in existentes:
                 try:
-                    db.insertar("points", [fila_punto(vela, punto)])
+                    db.insertar("points", [fila_punto_pj1(vela, punto)])
                     existentes.add(clave)
                     print(f"Punto guardado: {punto['tipo']} en {vela['timestamp']}")
                 except Exception as error:  # el aviso de Telegram es lo prioritario: se sigue
                     print(f"ERROR guardando el punto de {vela['timestamp']}: {error}")
                     todo_bien = False
 
-            edad = ahora - parsear_timestamp(vela["timestamp"])
+            edad = ahora - ts_vela
             if edad <= timedelta(minutes=EDAD_MAXIMA_AVISO_MIN):
-                aviso_ok = enviar_telegram(texto_aviso(vela, punto))
+                aviso_ok = enviar_telegram(texto_aviso(vela, punto, texto_exito_pj1()))
                 if aviso_ok:
                     print(f"Aviso enviado: {punto['tipo']} en {vela['timestamp']}")
             else:
