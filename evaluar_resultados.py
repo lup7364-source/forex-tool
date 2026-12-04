@@ -9,9 +9,10 @@ Qué TP y SL usa cada punto:
   * Puntos ANTIGUOS (sin TP/SL guardados): siguen evaluándose con la regla
     original, calculada con las bandas de Bollinger de su propia vela.
     No se cambia nada de cómo se evalúan.
-  * Estrategia DD: si en una misma vela se tocan el TP y el SL, cuenta como
-    fallido (criterio conservador, igual que en estrategia_dd.py). En las demás
-    estrategias ese caso sigue quedando sin resolver.
+  * Estrategias PJ1 y DD: si en una misma vela se tocan el TP y el SL, cuenta como
+    fallido (criterio conservador), así todos los puntos quedan evaluados.
+    Los puntos antiguos (sin estrategia) siguen como siempre: ese caso queda
+    sin resolver.
 
 Solo revisa los puntos que todavía no tienen resultado (o están "pendiente"),
 y solo trae las velas desde el punto más antiguo por resolver.
@@ -30,7 +31,7 @@ import supabase_rest as db
 MAX_VELAS_ADELANTE = 200
 
 # Estrategias donde tocar TP y SL en la misma vela cuenta como fallido
-AMBIGUO_ES_FALLIDO = {"DD"}
+AMBIGUO_ES_FALLIDO = {"PJ1", "DD"}
 
 
 def calcular_tp_sl(direccion, vela):

@@ -71,6 +71,31 @@ CFG = {
 }
 
 
+# Etapas por las que pasa cada vela candidata (sirven para el diagnostico: se cuenta en
+# cual se descarta; no cambian el comportamiento de la estrategia).
+ETAPAS = [
+    "1 Menos de 2 dojis seguidos antes de la vela",
+    "2 Extremos de los dojis muy separados",
+    "3 La vela no rompe la signal bar",
+    "4 EMA sin inclinacion a favor",
+    "5 Dojis lejos de la EMA",
+    "6 Sin impulso previo suficiente",
+    "7 Retroceso fuera del rango",
+    "8 Impulso de mala calidad",
+    "9 Dojis grandes frente al impulso",
+    "10 Bloque lateral en el camino al TP",
+    "11 Numero redondo en el camino al TP",
+]
+ETAPA_OK = "OK Senal valida"
+
+
+def _no(diag, etapa):
+    """Descarta la vela; si hay diagnostico, anota en que etapa se descarto."""
+    if diag is not None:
+        diag[etapa] = diag.get(etapa, 0) + 1
+    return None
+
+
 # --------------------------------------------------------------------------------------
 # ESTRUCTURAS
 # --------------------------------------------------------------------------------------
@@ -151,7 +176,7 @@ def _es_doji(v, j, cfg):
 # --------------------------------------------------------------------------------------
 # LOGICA PRINCIPAL (version COMPRA; la venta usa el espejo)
 # --------------------------------------------------------------------------------------
-def _detectar_buy(v, i, cfg):
+def _detectar_buy(v, i, cfg, diag=None):
     p = cfg["pip"]
     if i < cfg["min_historial"]:
         return None
@@ -163,7 +188,7 @@ def _detectar_buy(v, i, cfg):
         idx.append(j)
         j -= 1
     if len(idx) < cfg["min_dojis"]:
-        return None
+        return _no(diag, ETAPAS[0])
     idx.reverse()
     first = idx[0]
 
@@ -171,22 +196,22 @@ def _detectar_buy(v, i, cfg):
     highs = sorted((v[k]["high"] for k in idx), reverse=True)
     signal_high = highs[0]
     if _pips(highs[0] - highs[1], p) > cfg["max_spread_extremos_pips"]:
-        return None
+        return _no(diag, ETAPAS[1])
 
     # 3) la vela i rompe la signal bar por 1 pip (entry bar)
     nivel = signal_high + cfg["entry_offset_pips"] * p
     if _pips(v[i]["high"] - nivel, p) < 0:
-        return None
+        return _no(diag, ETAPAS[2])
 
     # 4) EMA inclinada a favor
     k0 = first - 1 - cfg["ema_slope_bars"]
     if k0 < 0:
-        return None
+        return _no(diag, ETAPAS[3])
     e1, e0 = v[first - 1]["ema"], v[k0]["ema"]
     if e1 is None or e0 is None:
-        return None
+        return _no(diag, ETAPAS[3])
     if _pips(e1 - e0, p) < cfg["ema_slope_min_pips"]:
-        return None
+        return _no(diag, ETAPAS[3])
 
     # 5) dojis dentro de la zona de la EMA
     zona = cfg["ema_zone_pips"] * p
@@ -195,34 +220,34 @@ def _detectar_buy(v, i, cfg):
         for k in idx
     )
     if not en_zona:
-        return None
+        return _no(diag, ETAPAS[4])
 
     # 6) impulso previo (swing low -> swing high) y retroceso
     ini = max(0, first - cfg["trend_lookback"])
     ih = max(range(ini, first), key=lambda k: (v[k]["high"], k))
     if ih == ini:
-        return None
+        return _no(diag, ETAPAS[5])
     il = min(range(ini, ih + 1), key=lambda k: (v[k]["low"], -k))
     swing_h, swing_l = v[ih]["high"], v[il]["low"]
     tam = swing_h - swing_l
     if tam <= 0 or _pips(tam, p) < cfg["swing_min_pips"]:
-        return None
+        return _no(diag, ETAPAS[5])
     pb_low = min(v[k]["low"] for k in range(ih + 1, i))
     retr = (swing_h - pb_low) / tam
     if not (cfg["retrace_min"] <= retr <= cfg["retrace_max"]):
-        return None
+        return _no(diag, ETAPAS[6])
 
     # 7) calidad del impulso: mayoria de velas a favor y dojis comprimidos frente al impulso
     leg = v[il:ih + 1]
     if len(leg) < 3:
-        return None
+        return _no(diag, ETAPAS[7])
     a_favor = sum(1 for b in leg if b["close"] > b["open"])
     if a_favor / len(leg) < cfg["trend_bull_share"]:
-        return None
+        return _no(diag, ETAPAS[7])
     rango_leg = sum(b["high"] - b["low"] for b in leg) / len(leg)
     rango_doj = sum(v[k]["high"] - v[k]["low"] for k in idx) / len(idx)
     if rango_leg <= 0 or rango_doj > cfg["doji_vs_trend_ratio"] * rango_leg:
-        return None
+        return _no(diag, ETAPAS[8])
 
     # 8) TP / SL desde el entry
     entry = nivel
@@ -234,14 +259,14 @@ def _detectar_buy(v, i, cfg):
     zona_tp = tp + p
     cierres = sum(1 for b in v[ih + 1:first] if entry < b["close"] <= zona_tp)
     if cierres >= cfg["cluster_max_bars"]:
-        return None
+        return _no(diag, ETAPAS[9])
 
     # 10) sin numero redondo (.00 / .50) dentro del camino al TP
     if cfg["evitar_numero_redondo"]:
         paso = 50 * p
         nivel_r = math.ceil(entry / paso - 1e-9) * paso
         if _pips(nivel_r - entry, p) <= cfg["tp_pips"]:
-            return None
+            return _no(diag, ETAPAS[10])
 
     return {"entry": entry, "tp": tp, "sl": sl, "n_dojis": len(idx), "retroceso": retr}
 
@@ -290,6 +315,30 @@ def detectar_ultima(velas, cfg=None) -> List[Senal]:
         return []
     ventana = velas[-(cfg["min_historial"] + 60):]
     return buscar_senales(ventana, cfg, desde=len(ventana) - 1)
+
+
+def embudo(velas, cfg=None):
+    """Diagnostico: de todas las velas candidatas (compra y venta), cuantas se descartan en
+    cada etapa. Sirve para ver que regla elimina mas senales. No guarda nada."""
+    cfg = {**CFG, **(cfg or {})}
+    esp = _espejo(velas)
+    diag = {}
+    candidatas = 0
+    for i in range(cfg["min_historial"], len(velas)):
+        for serie in (velas, esp):
+            candidatas += 1
+            if _detectar_buy(serie, i, cfg, diag):
+                diag[ETAPA_OK] = diag.get(ETAPA_OK, 0) + 1
+    return candidatas, diag
+
+
+def texto_embudo(velas, cfg=None) -> str:
+    candidatas, diag = embudo(velas, cfg)
+    lineas = [f"Embudo de descarte ({candidatas} evaluaciones: cada vela como compra y como venta):"]
+    for etapa in ETAPAS + [ETAPA_OK]:
+        n = diag.get(etapa, 0)
+        lineas.append(f"  {etapa}: {n}  ({100 * n / candidatas:.1f}%)" if candidatas else f"  {etapa}: {n}")
+    return "\n".join(lineas)
 
 
 def evaluar(velas, senal: Senal) -> str:
@@ -353,6 +402,8 @@ def main():
     ap.add_argument("--simbolo", default="AUDUSD")
     ap.add_argument("--tf", default="M15")
     ap.add_argument("--desde", default=None, help="AAAA-MM-DD: solo cuenta senales desde esa fecha")
+    ap.add_argument("--diagnostico", action="store_true",
+                    help="Muestra en que regla se descartan las velas (no guarda nada)")
     a = ap.parse_args()
 
     cfg = dict(CFG)
@@ -360,6 +411,8 @@ def main():
 
     velas = cargar_velas(a.simbolo, a.tf)
     print(f"{len(velas)} velas cargadas")
+    if a.diagnostico:
+        print(texto_embudo(velas, cfg))
     senales = buscar_senales(velas, cfg)
     if a.desde:
         senales = [s for s in senales if s.timestamp >= a.desde]

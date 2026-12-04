@@ -11,8 +11,11 @@ misma condición que tu indicador de TradingView (V01.pine):
 Estrategia PJ1: es esta misma señal, pero con salidas fijas:
   * TP fijo de 8 pips y SL fijo de 7 pips, medidos desde el Entry (cierre de la
     vela de la señal). Compra: TP arriba y SL abajo. Venta: al revés.
-  * SOLO se crean puntos PJ1 de velas desde PJ1_ACTIVA_DESDE en adelante. Los
-    puntos anteriores no se tocan ni se reevalúan.
+  * En uso normal (cada 15 min) SOLO se crean puntos PJ1 de velas desde
+    PJ1_ACTIVA_DESDE en adelante.
+  * Con --reprocesar se recorre TODO el historial de velas guardadas y se crean
+    los puntos PJ1 de todas las señales válidas (ver más abajo).
+  * Los puntos antiguos (sin estrategia) nunca se modifican.
 
 Qué hace con cada punto detectado:
   1. Lo GUARDA en la tabla `points` (tipo "auto", estrategia "PJ1", con su
@@ -26,8 +29,9 @@ Uso normal (lo hace el workflow cada 15 min): revisa las velas con
 notificado = false.
     python detectar_puntos_similares.py
 
-Uso único para rellenar TODO el historial (marca los puntos de todas las
-velas guardadas que aún no estén en `points`, sin mandar avisos):
+Cargar TODO el historial de la Estrategia PJ1 (recorre todas las velas
+guardadas y guarda en `points` los puntos PJ1 que aún no existan, con TP 8 /
+SL 7; sin avisos de Telegram; se puede repetir sin duplicar):
     python detectar_puntos_similares.py --reprocesar
 
 Antes de usarlo, corre UNA VEZ en el SQL Editor de Supabase (por si la
@@ -138,18 +142,13 @@ def detectar_punto(vela_actual, vela_anterior):
     return None
 
 
-def fila_punto(vela, punto):
-    return {
-        "candle_id": vela["id"],
-        "tipo": TIPO_PUNTO_AUTOMATICO,
-        "direccion": punto["direccion"],
-        "nota": f"AUTO · {punto['tipo']} (V01)",
-    }
-
-
 def traer_puntos_existentes():
-    """Conjunto de (candle_id, direccion) que ya están en points (manuales o automáticos)."""
-    filas = db.seleccionar_todo("points", {"select": "id,candle_id,direccion", "order": "id.asc"})
+    """(candle_id, dirección) de los puntos PJ1 ya guardados. Solo cuentan los de PJ1:
+    un punto antiguo o de otra estrategia en la misma vela no impide guardar el de PJ1."""
+    filas = db.seleccionar_todo(
+        "points",
+        {"select": "id,candle_id,direccion", "estrategia": f"eq.{ESTRATEGIA_CODIGO}", "order": "id.asc"},
+    )
     return {(p["candle_id"], p["direccion"]) for p in filas}
 
 
@@ -235,7 +234,8 @@ def filtros_serie():
 
 
 def reprocesar_historial():
-    """Marca como punto TODA vela guardada que cumpla la condición y aún no esté en points."""
+    """Recorre TODAS las velas guardadas y guarda un punto PJ1 por cada señal válida que
+    aún no exista (TP y SL fijos de PJ1 desde el cierre de la vela). Sin avisos de Telegram."""
     print("Trayendo todas las velas guardadas...")
     velas = db.seleccionar_todo(
         "candles", {"select": COLUMNAS_VELA, **filtros_serie(), "order": "timestamp.asc"}
@@ -244,18 +244,22 @@ def reprocesar_historial():
 
     existentes = traer_puntos_existentes()
     filas = []
+    senales = 0
 
     for i in range(1, len(velas)):
         punto = detectar_punto(velas[i], velas[i - 1])
         if not punto:
             continue
+        senales += 1
+        punto = aplicar_salidas_pj1(punto, velas[i]["close"])
         clave = (velas[i]["id"], punto["direccion"])
         if clave in existentes:
             continue
-        filas.append(fila_punto(velas[i], punto))
+        filas.append(fila_punto_pj1(velas[i], punto))
         existentes.add(clave)
 
     db.insertar("points", filas)
+    print(f"{senales} señal(es) {ESTRATEGIA_CODIGO} encontradas en todo el historial.")
     print(f"Listo. {len(filas)} punto(s) nuevo(s) guardado(s) en points (sin avisos de Telegram).")
 
 
@@ -356,7 +360,7 @@ def main():
     parser.add_argument(
         "--reprocesar",
         action="store_true",
-        help="Marca en points todos los puntos del historial completo (sin avisos).",
+        help="Guarda en points los puntos PJ1 de TODO el historial de velas (sin avisos de Telegram).",
     )
     args = parser.parse_args()
 

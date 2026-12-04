@@ -12,7 +12,7 @@ on:
         required: false
         default: ""
       reprocesar_historico:
-        description: "Marcar automáticamente TODO el historial en points (usar una sola vez)"
+        description: "Estrategia PJ1: guardar en points las señales de TODO el historial de velas (sin avisos de Telegram; se puede repetir sin duplicar)"
         type: boolean
         required: false
         default: false

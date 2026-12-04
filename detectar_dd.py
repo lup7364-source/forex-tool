@@ -145,6 +145,9 @@ def modo_historial():
         print(f"% de éxito: {resultados['exitoso'] / cerradas:.1%}")
         print(f"% mínimo para no perder (TP {tp} / SL {sl}, sin costos): {sl / (tp + sl):.1%}")
 
+    # Diagnóstico: en qué regla se descartan las velas (para ver qué filtro elimina más señales)
+    print(dd.texto_embudo(velas))
+
 
 def modo_normal():
     """Revisa las últimas velas, guarda las señales nuevas y avisa por Telegram."""
