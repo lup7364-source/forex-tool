@@ -9,6 +9,9 @@ Qué TP y SL usa cada punto:
   * Puntos ANTIGUOS (sin TP/SL guardados): siguen evaluándose con la regla
     original, calculada con las bandas de Bollinger de su propia vela.
     No se cambia nada de cómo se evalúan.
+  * Estrategia DD: si en una misma vela se tocan el TP y el SL, cuenta como
+    fallido (criterio conservador, igual que en estrategia_dd.py). En las demás
+    estrategias ese caso sigue quedando sin resolver.
 
 Solo revisa los puntos que todavía no tienen resultado (o están "pendiente"),
 y solo trae las velas desde el punto más antiguo por resolver.
@@ -25,6 +28,9 @@ import sys
 import supabase_rest as db
 
 MAX_VELAS_ADELANTE = 200
+
+# Estrategias donde tocar TP y SL en la misma vela cuenta como fallido
+AMBIGUO_ES_FALLIDO = {"DD"}
 
 
 def calcular_tp_sl(direccion, vela):
@@ -43,7 +49,7 @@ def calcular_tp_sl(direccion, vela):
     return tp, sl
 
 
-def simular_resultado(direccion, tp, sl, velas_futuras):
+def simular_resultado(direccion, tp, sl, velas_futuras, resultado_si_ambiguo=None):
     for futura in velas_futuras:
         if direccion == "buy":
             toco_tp = futura["high"] >= tp
@@ -53,7 +59,7 @@ def simular_resultado(direccion, tp, sl, velas_futuras):
             toco_sl = futura["high"] >= sl
 
         if toco_tp and toco_sl:
-            return None  # ambiguo, no se puede saber cuál fue primero
+            return resultado_si_ambiguo  # ambiguo: no se puede saber cuál fue primero
         if toco_tp:
             return "exitoso"
         if toco_sl:
@@ -80,7 +86,7 @@ def evaluar(symbol, timeframe):
     puntos = db.seleccionar_todo(
         "points",
         {
-            "select": "id,candle_id,direccion,resultado,tp,sl,candles(id,symbol,timeframe,timestamp)",
+            "select": "id,candle_id,direccion,resultado,estrategia,tp,sl,candles(id,symbol,timeframe,timestamp)",
             "or": "(resultado.is.null,resultado.eq.pendiente)",
             "order": "id.asc",
         },
@@ -124,7 +130,8 @@ def evaluar(symbol, timeframe):
             continue
 
         futuras = velas[i + 1 : i + 1 + MAX_VELAS_ADELANTE]
-        resultado = simular_resultado(punto["direccion"], tp, sl, futuras)
+        si_ambiguo = "fallido" if punto.get("estrategia") in AMBIGUO_ES_FALLIDO else None
+        resultado = simular_resultado(punto["direccion"], tp, sl, futuras, si_ambiguo)
 
         if resultado in ids_por_resultado:
             ids_por_resultado[resultado].append(punto["id"])

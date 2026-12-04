@@ -158,6 +158,39 @@
         <p id="pj1Mensaje" class="msg msg-loading"></p>
         <div id="pj1Contenedor"></div>
       </div>
+
+      <div class="divider"></div>
+
+      <button id="btnEstrategiaDD" class="btn btn-secondary btn-block">Estrategia DD</button>
+
+      <div id="estrategiaDD" class="reveal" style="display:none;">
+        <div class="candle-info">
+          <span class="candle-label">Estrategia DD (Double Doji Break) · TP 10 pips / SL 10 pips · incluye el historial</span>
+        </div>
+
+        <div class="score-row">
+          <span class="score-label">Porcentaje de éxito</span>
+          <span id="ddPorcentaje" class="score-value"></span>
+        </div>
+        <p id="ddDetalle" class="msg msg-loading"></p>
+        <p class="msg msg-loading">Con TP y SL iguales hace falta más de 50% de éxito para no perder, antes de costos del bróker.</p>
+
+        <div class="score-row">
+          <span class="score-label">Exitosos</span>
+          <span id="ddExitosos" class="score-value" style="color:var(--teal);"></span>
+        </div>
+        <div class="score-row">
+          <span class="score-label">Fallidos</span>
+          <span id="ddFallidos" class="score-value" style="color:var(--rose);"></span>
+        </div>
+        <div class="score-row">
+          <span class="score-label">Pendientes</span>
+          <span id="ddPendientes" class="score-value"></span>
+        </div>
+
+        <p id="ddMensaje" class="msg msg-loading"></p>
+        <div id="ddContenedor"></div>
+      </div>
     </section>
 
   </main>
@@ -294,5 +327,6 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="app.js?v=19"></script>
   <script src="estrategia_pj1.js?v=1"></script>
+  <script src="estrategia_dd.js?v=1"></script>
 </body>
 </html>
