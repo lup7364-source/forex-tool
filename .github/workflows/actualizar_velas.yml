@@ -16,6 +16,11 @@ on:
         type: boolean
         required: false
         default: false
+      dd_historial:
+        description: "Estrategia DD: guardar en points las señales de TODO el historial de velas (sin avisos de Telegram). Usar para cargar el historial; se puede repetir."
+        type: boolean
+        required: false
+        default: false
 
 # Evita que dos corridas se pisen entre sí
 concurrency:
@@ -65,6 +70,23 @@ jobs:
             python detectar_puntos_similares.py --reprocesar
           else
             python detectar_puntos_similares.py
+          fi
+
+      # Estrategia DD (Double Doji Break): guarda sus señales en points y avisa por Telegram.
+      # Con dd_historial marcado, recorre TODO el historial en lugar de las últimas velas.
+      - name: Ejecutar detectar_dd.py
+        if: ${{ !cancelled() }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DD_HISTORIAL: ${{ inputs.dd_historial }}
+        run: |
+          if [ "$DD_HISTORIAL" = "true" ]; then
+            python detectar_dd.py --historial
+          else
+            python detectar_dd.py
           fi
 
       - name: Ejecutar evaluar_resultados.py
