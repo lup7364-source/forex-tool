@@ -15,6 +15,10 @@
 //   * Si una misma vela toca TP y SL a la vez: en PJ1 y DD cuenta como SL (rojo);
 //     en los puntos antiguos se deja sin resolver.
 //   * Puntos nuevos usan el TP y SL guardados; los antiguos, la regla de Bollinger.
+//
+// Además, en la leyenda de debajo del gráfico se indican los pips: el resultado
+// (+TP o -SL, medido desde el Entry) y hasta dónde llegó la vela que tocó el TP o el
+// SL (cuántos pips a favor o en contra alcanzó en total esa vela).
 
 (function () {
   if (typeof verDetallePunto !== "function") return;
@@ -61,11 +65,29 @@
     return { tp: cierre - dist, sl: cierre + dist, antiguo: true };
   }
 
+  function tamanoPip(entrada) {
+    return String(entrada.symbol || "").toUpperCase().includes("JPY") ? 0.01 : 0.0001;
+  }
+
+  // Precio de entrada: en los puntos nuevos se deduce del TP guardado y de su distancia
+  // en pips (en DD el Entry no es el cierre de la vela); en los antiguos, el cierre.
+  function precioEntrada(punto, entrada, tp) {
+    if (punto.tp_pips != null && punto.tp != null) {
+      const dist = Number(punto.tp_pips) * tamanoPip(entrada);
+      return punto.direccion === "buy" ? tp - dist : tp + dist;
+    }
+    return Number(entrada.close);
+  }
+
   function resolverPunto(punto, entrada, futuras) {
     const niveles = nivelesDelPunto(punto, entrada);
     if (!niveles) return null;
     const { tp, sl, antiguo } = niveles;
     const compra = punto.direccion === "buy";
+    const pip = tamanoPip(entrada);
+    const entry = precioEntrada(punto, entrada, tp);
+    const pipsTp = Math.abs(tp - entry) / pip;
+    const pipsSl = Math.abs(sl - entry) / pip;
 
     for (let i = 0; i < futuras.length; i++) {
       const c = futuras[i];
@@ -74,12 +96,17 @@
       const tocoTp = compra ? alto >= tp : bajo <= tp;
       const tocoSl = compra ? bajo <= sl : alto >= sl;
 
+      // Hasta dónde llegó esa vela, en pips, a favor y en contra de la operación.
+      const aFavor = (compra ? alto - entry : entry - bajo) / pip;
+      const enContra = (compra ? entry - bajo : alto - entry) / pip;
+      const extra = { tp, sl, indice: i, vela: c, pipsTp, pipsSl, aFavor, enContra };
+
       if (tocoTp && tocoSl) {
         const comoSl = !antiguo && AMBIGUO_ES_SL.includes(punto.estrategia);
-        return { tp, sl, indice: i, vela: c, tipo: comoSl ? "sl" : "ambiguo" };
+        return { ...extra, tipo: comoSl ? "sl" : "ambiguo", ambiguo: true };
       }
-      if (tocoTp) return { tp, sl, indice: i, vela: c, tipo: "tp" };
-      if (tocoSl) return { tp, sl, indice: i, vela: c, tipo: "sl" };
+      if (tocoTp) return { ...extra, tipo: "tp" };
+      if (tocoSl) return { ...extra, tipo: "sl" };
     }
     return { tp, sl, indice: -1, vela: null, tipo: "pendiente" };
   }
@@ -135,7 +162,7 @@
 
     const { data: puntos, error: errorPuntos } = await supabaseClient
       .from("points")
-      .select("id, direccion, estrategia, tp, sl, resultado")
+      .select("id, direccion, estrategia, tp, sl, tp_pips, resultado")
       .eq("candle_id", entrada.id)
       .order("id", { ascending: true });
     if (errorPuntos || !puntos || puntos.length === 0) return;
@@ -165,12 +192,22 @@
       }
 
       const niveles = `TP ${r.tp.toFixed(5)} · SL ${r.sl.toFixed(5)}`;
+      const despues = `${r.indice + 1} ${r.indice === 0 ? "vela" : "velas"} después`;
       if (r.tipo === "tp") {
         colores.set(r.vela.timestamp, colores.get(r.vela.timestamp) === "sl" ? "sl" : "tp");
-        lineas.push(`<span style="color:${VERDE.relleno}">■</span> ${escapar(nombre)}: TP alcanzado el ${formatoHora(r.vela.timestamp)} (${r.indice + 1} ${r.indice === 0 ? "vela" : "velas"} después) · ${niveles}`);
+        lineas.push(
+          `<span style="color:${VERDE.relleno}">■</span> ${escapar(nombre)}: TP alcanzado el ${formatoHora(r.vela.timestamp)} (${despues}) · ${niveles}` +
+            ` · Resultado: +${r.pipsTp.toFixed(1)} pips · la vela llegó a +${r.aFavor.toFixed(1)} pips`
+        );
       } else if (r.tipo === "sl") {
         colores.set(r.vela.timestamp, "sl");
-        lineas.push(`<span style="color:${ROJO.relleno}">■</span> ${escapar(nombre)}: SL tocado el ${formatoHora(r.vela.timestamp)} (${r.indice + 1} ${r.indice === 0 ? "vela" : "velas"} después) · ${niveles}`);
+        const detalle = r.ambiguo
+          ? `la vela llegó a +${r.aFavor.toFixed(1)} pips a favor y -${r.enContra.toFixed(1)} pips en contra (tocó TP y SL a la vez; cuenta como SL)`
+          : `la vela llegó a -${r.enContra.toFixed(1)} pips`;
+        lineas.push(
+          `<span style="color:${ROJO.relleno}">■</span> ${escapar(nombre)}: SL tocado el ${formatoHora(r.vela.timestamp)} (${despues}) · ${niveles}` +
+            ` · Resultado: -${r.pipsSl.toFixed(1)} pips · ${detalle}`
+        );
       } else if (r.tipo === "ambiguo") {
         lineas.push(`${escapar(nombre)}: una misma vela (${formatoHora(r.vela.timestamp)}) tocó TP y SL; sin resolver · ${niveles}`);
       } else {
