@@ -9,7 +9,7 @@ misma condición que tu indicador de TradingView (V01.pine):
                Y el RSI está bajando (comparado con la vela anterior)
 
 Estrategia PJ1: es esta misma señal, pero con salidas fijas:
-  * TP fijo de 8 pips y SL fijo de 7 pips, medidos desde el Entry (cierre de la
+  * TP fijo de 10 pips y SL fijo de 10 pips, medidos desde el Entry (cierre de la
     vela de la señal). Compra: TP arriba y SL abajo. Venta: al revés.
   * En uso normal (cada 15 min) SOLO se crean puntos PJ1 de velas desde
     PJ1_ACTIVA_DESDE en adelante.
@@ -30,8 +30,8 @@ notificado = false.
     python detectar_puntos_similares.py
 
 Cargar TODO el historial de la Estrategia PJ1 (recorre todas las velas
-guardadas y guarda en `points` los puntos PJ1 que aún no existan, con TP 8 /
-SL 7; sin avisos de Telegram; se puede repetir sin duplicar):
+guardadas y guarda en `points` los puntos PJ1 que aún no existan, con TP 10 /
+SL 10; sin avisos de Telegram; se puede repetir sin duplicar):
     python detectar_puntos_similares.py --reprocesar
 
 Antes de usarlo, corre UNA VEZ en el SQL Editor de Supabase (por si la
@@ -66,8 +66,8 @@ TIPO_PUNTO_AUTOMATICO = "auto"
 # ---- Estrategia PJ1 ----
 ESTRATEGIA_CODIGO = "PJ1"             # se guarda en points.estrategia
 ESTRATEGIA_NOMBRE = "Estrategia PJ1"  # así se muestra en Telegram
-TP_PIPS = 8                           # take profit fijo, en pips, desde el Entry
-SL_PIPS = 7                           # stop loss fijo, en pips, desde el Entry
+TP_PIPS = 10                          # take profit fijo, en pips, desde el Entry
+SL_PIPS = 10                          # stop loss fijo, en pips, desde el Entry
 # Solo se crean puntos PJ1 de velas desde esta fecha (hora del bróker, lunes de
 # apertura). Cualquier vela anterior se marca como revisada sin crear nada.
 PJ1_ACTIVA_DESDE = datetime(2026, 11, 30, 0, 0)

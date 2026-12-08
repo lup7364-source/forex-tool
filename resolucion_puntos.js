@@ -16,7 +16,9 @@
 //     en los puntos antiguos se deja sin resolver.
 //   * Puntos nuevos usan el TP y SL guardados; los antiguos, la regla de Bollinger.
 //
-// Además, en la leyenda de debajo del gráfico se indican los pips: el resultado
+// En el gráfico se dibujan además tres líneas por punto: Entry (gris, punteada), TP (verde)
+// y SL (rojo), para ver exactamente a qué precio se evaluó. La leyenda de debajo indica
+// el precio del Entry, el máximo y el mínimo de la vela que cerró el punto, y los pips: el resultado
 // (+TP o -SL, medido desde el Entry) y hasta dónde llegó la vela que tocó el TP o el
 // SL (cuántos pips a favor o en contra alcanzó en total esa vela).
 
@@ -32,6 +34,7 @@
   const AMARILLO = "#F5C518";
 
   const original = verDetallePunto;
+  let lineasPrecio = []; // líneas Entry/TP/SL dibujadas en el gráfico
 
   window.verDetallePunto = async function () {
     const resultado = await original.apply(this, arguments);
@@ -99,7 +102,7 @@
       // Hasta dónde llegó esa vela, en pips, a favor y en contra de la operación.
       const aFavor = (compra ? alto - entry : entry - bajo) / pip;
       const enContra = (compra ? entry - bajo : alto - entry) / pip;
-      const extra = { tp, sl, indice: i, vela: c, pipsTp, pipsSl, aFavor, enContra };
+      const extra = { tp, sl, entry, indice: i, vela: c, pipsTp, pipsSl, aFavor, enContra };
 
       if (tocoTp && tocoSl) {
         const comoSl = !antiguo && AMBIGUO_ES_SL.includes(punto.estrategia);
@@ -108,7 +111,7 @@
       if (tocoTp) return { ...extra, tipo: "tp" };
       if (tocoSl) return { ...extra, tipo: "sl" };
     }
-    return { tp, sl, indice: -1, vela: null, tipo: "pendiente" };
+    return { tp, sl, entry, indice: -1, vela: null, tipo: "pendiente" };
   }
 
   function datosDeVelas(rango, entrada, colores) {
@@ -148,6 +151,36 @@
     el.innerHTML = lineas.join("<br>");
   }
 
+  function limpiarLineas(info) {
+    if (info) {
+      lineasPrecio.forEach((linea) => {
+        try {
+          info.serie.removePriceLine(linea);
+        } catch (e) {}
+      });
+    }
+    lineasPrecio = [];
+  }
+
+  function dibujarLineas(info, etiqueta, r) {
+    [
+      { precio: r.entry, color: "#6B7280", estilo: 2, titulo: `${etiqueta} Entry` },
+      { precio: r.tp, color: VERDE.relleno, estilo: 0, titulo: `${etiqueta} TP` },
+      { precio: r.sl, color: ROJO.relleno, estilo: 0, titulo: `${etiqueta} SL` },
+    ].forEach((l) => {
+      lineasPrecio.push(
+        info.serie.createPriceLine({
+          price: l.precio,
+          color: l.color,
+          lineWidth: 1,
+          lineStyle: l.estilo,
+          axisLabelVisible: true,
+          title: l.titulo,
+        })
+      );
+    });
+  }
+
   function limpiarLeyenda() {
     const el = document.getElementById("leyendaResolucion");
     if (el) el.innerHTML = "";
@@ -155,6 +188,8 @@
 
   async function resaltarResolucion(candleId) {
     limpiarLeyenda();
+    const info = typeof chartsPorContenedor !== "undefined" ? chartsPorContenedor["chartDetalle"] : null;
+    limpiarLineas(info);
 
     if (typeof velaDetalleActual === "undefined" || !velaDetalleActual) return;
     if (String(velaDetalleActual.id) !== String(candleId)) return; // el detalle no se abrió
@@ -191,13 +226,15 @@
         continue;
       }
 
-      const niveles = `TP ${r.tp.toFixed(5)} · SL ${r.sl.toFixed(5)}`;
+      const niveles = `Entry ${r.entry.toFixed(5)} · TP ${r.tp.toFixed(5)} · SL ${r.sl.toFixed(5)}`;
+      const velaHL = r.vela ? ` · Vela: máx ${Number(r.vela.high).toFixed(5)} / mín ${Number(r.vela.low).toFixed(5)}` : "";
+      if (info) dibujarLineas(info, punto.estrategia || "Antiguo", r);
       const despues = `${r.indice + 1} ${r.indice === 0 ? "vela" : "velas"} después`;
       if (r.tipo === "tp") {
         colores.set(r.vela.timestamp, colores.get(r.vela.timestamp) === "sl" ? "sl" : "tp");
         lineas.push(
           `<span style="color:${VERDE.relleno}">■</span> ${escapar(nombre)}: TP alcanzado el ${formatoHora(r.vela.timestamp)} (${despues}) · ${niveles}` +
-            ` · Resultado: +${r.pipsTp.toFixed(1)} pips · la vela llegó a +${r.aFavor.toFixed(1)} pips`
+            ` · Resultado: +${r.pipsTp.toFixed(1)} pips · la vela llegó a +${r.aFavor.toFixed(1)} pips${velaHL}`
         );
       } else if (r.tipo === "sl") {
         colores.set(r.vela.timestamp, "sl");
@@ -206,7 +243,7 @@
           : `la vela llegó a -${r.enContra.toFixed(1)} pips`;
         lineas.push(
           `<span style="color:${ROJO.relleno}">■</span> ${escapar(nombre)}: SL tocado el ${formatoHora(r.vela.timestamp)} (${despues}) · ${niveles}` +
-            ` · Resultado: -${r.pipsSl.toFixed(1)} pips · ${detalle}`
+            ` · Resultado: -${r.pipsSl.toFixed(1)} pips · ${detalle}${velaHL}`
         );
       } else if (r.tipo === "ambiguo") {
         lineas.push(`${escapar(nombre)}: una misma vela (${formatoHora(r.vela.timestamp)}) tocó TP y SL; sin resolver · ${niveles}`);
@@ -216,7 +253,6 @@
       if (r.indice > indiceMaximo) indiceMaximo = r.indice;
     }
 
-    const info = typeof chartsPorContenedor !== "undefined" ? chartsPorContenedor["chartDetalle"] : null;
     if (!info) return;
 
     // Si la vela que cerró el punto queda más allá de lo que muestra el gráfico, se amplía.
