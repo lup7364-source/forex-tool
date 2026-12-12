@@ -72,13 +72,9 @@
     return String(entrada.symbol || "").toUpperCase().includes("JPY") ? 0.01 : 0.0001;
   }
 
-  // Precio de entrada: en los puntos nuevos se deduce del TP guardado y de su distancia
-  // en pips (en DD el Entry no es el cierre de la vela); en los antiguos, el cierre.
+  // Precio de entrada: siempre el CIERRE de la vela de señal (la vela del punto); el TP y el
+  // SL se miden desde ahí.
   function precioEntrada(punto, entrada, tp) {
-    if (punto.tp_pips != null && punto.tp != null) {
-      const dist = Number(punto.tp_pips) * tamanoPip(entrada);
-      return punto.direccion === "buy" ? tp - dist : tp + dist;
-    }
     return Number(entrada.close);
   }
 

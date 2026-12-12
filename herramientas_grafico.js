@@ -10,15 +10,23 @@
 // botones encima del gráfico y una capa transparente encima de las velas.
 // Debe cargarse DESPUÉS de app.js y de resolucion_puntos.js.
 //
-// Cómo se usa:
-//   1. Elige una herramienta. Toca/clic en el primer punto y luego en el segundo
-//      (también sirve arrastrar). La horizontal solo necesita un clic.
-//   2. Tras dibujar, vuelve solo a "Mover" (así no dibujas sin querer al desplazar).
-//   3. En "Mover" toca un dibujo para seleccionarlo y bórralo con "Borrar".
+// Movimiento del gráfico (siempre libre, también con una herramienta elegida):
+//   * Arrastra en cualquier dirección para mover el gráfico (arriba/abajo y a los lados).
+//   * Rueda del mouse o pellizco: zoom.  "↺ Ajustar" vuelve a encuadrar todo.
+//   * La cruz del cursor sigue al dedo o al mouse exactamente, sin saltar a las velas.
+//
+// Cómo se dibuja (solo con toques o clics, nunca arrastrando):
+//   1. Elige una herramienta. Toca/clic en el primer punto y luego en el segundo.
+//      La horizontal solo necesita un clic.
+//   2. 🧲 Imán (activo por defecto): al tocar cerca de la apertura, máximo, mínimo o
+//      cierre de una vela, el punto se pega exactamente a ese precio. Así la regla da
+//      medidas exactas. Apágalo para colocar los puntos en cualquier precio.
+//   3. Tras dibujar, vuelve solo a "Mover". En "Mover", toca un dibujo para seleccionarlo
+//      y bórralo con "Borrar".
 //   4. Pulsa "Guardar cambios" para conservarlo.
 //
-// Los dibujos se anclan a las velas (posición en velas respecto a la vela de entrada
-// y precio), por eso siguen en su lugar al desplazar o hacer zoom.
+// Los dibujos se anclan a las velas (posición en velas respecto a la vela de entrada y
+// precio), por eso siguen en su lugar al desplazar o hacer zoom.
 
 (function () {
   if (typeof verDetallePunto !== "function") return;
@@ -28,7 +36,8 @@
   const COLOR_SUBE = "#0D9488";
   const COLOR_BAJA = "#E11D48";
   const RADIO_CLIC = 9; // píxeles de tolerancia para seleccionar un dibujo
-  const MIN_ARRASTRE = 8; // píxeles para considerar que fue un arrastre y no un toque
+  const RADIO_IMAN = 14; // píxeles de alcance del imán sobre apertura/máximo/mínimo/cierre
+  const MIN_ARRASTRE = 6; // más que esto es un arrastre (mover el gráfico), no un clic
 
   const HERRAMIENTAS = [
     { id: "mover", texto: "✋ Mover" },
@@ -43,12 +52,13 @@
     herramienta: "mover",
     color: COLORES[0],
     enCurso: null, // dibujo que se está trazando (con a y b)
-    arrastrando: false,
-    inicio: null, // posición del último pointerdown en modo "mover"
+    hover: null, // punto bajo el cursor mientras hay una herramienta elegida
+    presionado: null, // dónde se presionó el puntero (para distinguir clic de arrastre)
     seleccionado: -1,
     sinGuardar: false,
     entrada: null, // vela de entrada del detalle abierto
     errorTabla: false,
+    iman: true,
   };
 
   let ui = null; // referencias al DOM (se crean la primera vez)
@@ -114,12 +124,34 @@
     return { x, y };
   }
 
-  function dePixel(pos) {
+  // Del píxel tocado al punto del dibujo. Con el imán, el precio se pega al valor exacto de
+  // apertura, máximo, mínimo o cierre de la vela tocada si hay uno a menos de RADIO_IMAN píxeles.
+  function puntoDesdePixel(pos) {
     const info = infoGrafico();
     const logico = info.chart.timeScale().coordinateToLogical(pos.x);
-    const precio = info.serie.coordinateToPrice(pos.y);
-    if (logico === null || logico === undefined || precio === null || precio === undefined) return null;
-    return { x: Math.round(logico - indiceEntrada()), y: Number(precio.toFixed(5)) };
+    const precioLibre = info.serie.coordinateToPrice(pos.y);
+    if (logico === null || logico === undefined || precioLibre === null || precioLibre === undefined) return null;
+
+    const indice = Math.round(logico);
+    let precio = precioLibre;
+    let pegado = false;
+
+    const vela = typeof rangoVelasDetalle !== "undefined" ? rangoVelasDetalle[indice] : null;
+    if (estado.iman && vela) {
+      let mejor = RADIO_IMAN;
+      ["open", "high", "low", "close"].forEach((campo) => {
+        const valor = Number(vela[campo]);
+        const py = info.serie.priceToCoordinate(valor);
+        if (py === null || py === undefined) return;
+        const d = Math.abs(py - pos.y);
+        if (d <= mejor) {
+          mejor = d;
+          precio = valor;
+          pegado = true;
+        }
+      });
+    }
+    return { x: indice - indiceEntrada(), y: Number(precio.toFixed(5)), pegado };
   }
 
   // ------------------------------------------------------------------ interfaz
@@ -128,6 +160,11 @@
     const info = infoGrafico();
     const contenedor = document.getElementById("chartDetalle");
     if (!info || !contenedor || !contenedor.parentElement) return false;
+
+    // Cursor libre: la cruz sigue al puntero exactamente (por defecto salta a las velas).
+    if (typeof LightweightCharts !== "undefined" && LightweightCharts.CrosshairMode) {
+      info.chart.applyOptions({ crosshair: { mode: LightweightCharts.CrosshairMode.Normal } });
+    }
 
     const estilo = document.createElement("style");
     estilo.textContent = `
@@ -188,6 +225,10 @@
       barra.appendChild(b);
       return b;
     }
+    const btnIman = boton("🧲 Imán", alternarIman);
+    btnIman.title = "Pega los puntos a la apertura, máximo, mínimo o cierre de la vela para medir exacto";
+    const btnAjustar = boton("↺ Ajustar", ajustarVista);
+    btnAjustar.title = "Vuelve a encuadrar el gráfico";
     const btnDeshacer = boton("↶ Deshacer", deshacer);
     const btnBorrar = boton("🗑 Borrar", borrarSeleccionado);
     const btnTodo = boton("Borrar todo", borrarTodo);
@@ -204,11 +245,31 @@
     canvas.style.cssText = "position:absolute;left:0;top:0;pointer-events:none;z-index:5;";
     contenedor.appendChild(canvas);
 
-    ui = { contenedor, canvas, ctx: canvas.getContext("2d"), barra, botones, colores, btnDeshacer, btnBorrar, btnTodo, btnGuardar, texto };
+    ui = {
+      contenedor, canvas, ctx: canvas.getContext("2d"), barra, botones, colores,
+      btnIman, btnAjustar, btnDeshacer, btnBorrar, btnTodo, btnGuardar, texto,
+    };
 
+    // Primer toque dentro del gráfico: la escala vertical pasa a ser libre, para poder
+    // arrastrar también hacia arriba y abajo (con la escala automática solo se movía de lado).
+    contenedor.addEventListener(
+      "pointerdown",
+      (e) => {
+        const pos = posicion(e);
+        if (!dentroDelGrafico(pos)) return;
+        info.chart.priceScale("right").applyOptions({ autoScale: false });
+      },
+      true
+    );
     contenedor.addEventListener("pointerdown", alPresionar);
     contenedor.addEventListener("pointermove", alMover);
     contenedor.addEventListener("pointerup", alSoltar);
+    contenedor.addEventListener("pointerleave", () => {
+      if (estado.hover) {
+        estado.hover = null;
+        dibujar();
+      }
+    });
 
     info.chart.timeScale().subscribeVisibleLogicalRangeChange(() => requestAnimationFrame(dibujar));
     window.addEventListener("resize", () => requestAnimationFrame(dibujar));
@@ -219,7 +280,6 @@
       const enCampo = /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "");
       if (e.key === "Escape") {
         estado.enCurso = null;
-        estado.arrastrando = false;
         elegirHerramienta("mover");
       } else if ((e.key === "Delete" || e.key === "Backspace") && !enCampo) {
         borrarSeleccionado();
@@ -253,6 +313,7 @@
     if (!ui) return;
     HERRAMIENTAS.forEach((h) => ui.botones[h.id].classList.toggle("hg-activo", h.id === estado.herramienta));
     ui.colores.forEach((b, i) => b.classList.toggle("hg-activo", COLORES[i] === estado.color));
+    ui.btnIman.classList.toggle("hg-activo", estado.iman);
     ui.btnDeshacer.disabled = estado.dibujos.length === 0;
     ui.btnTodo.disabled = estado.dibujos.length === 0;
     ui.btnBorrar.disabled = estado.seleccionado < 0;
@@ -263,15 +324,23 @@
   function elegirHerramienta(id) {
     estado.herramienta = id;
     estado.enCurso = null;
-    estado.arrastrando = false;
-    const info = infoGrafico();
-    const dibujando = id !== "mover";
-    if (info) info.chart.applyOptions({ handleScroll: !dibujando, handleScale: !dibujando });
-    if (ui) {
-      ui.contenedor.style.cursor = dibujando ? "crosshair" : "";
-      ui.contenedor.style.touchAction = dibujando ? "none" : "";
-    }
+    estado.hover = null;
+    if (ui) ui.contenedor.style.cursor = id !== "mover" ? "crosshair" : "";
     refrescarInterfaz();
+    dibujar();
+  }
+
+  function alternarIman() {
+    estado.iman = !estado.iman;
+    refrescarInterfaz();
+  }
+
+  // Vuelve a encuadrar el gráfico: escala automática y todas las velas a la vista.
+  function ajustarVista() {
+    const info = infoGrafico();
+    if (!info) return;
+    info.chart.priceScale("right").applyOptions({ autoScale: true });
+    info.chart.timeScale().fitContent();
     dibujar();
   }
 
@@ -388,9 +457,11 @@
     estado.entrada = velaDetalleActual;
     estado.dibujos = [];
     estado.enCurso = null;
-    estado.arrastrando = false;
+    estado.hover = null;
+    estado.presionado = null;
     estado.seleccionado = -1;
     estado.sinGuardar = false;
+    info.chart.priceScale("right").applyOptions({ autoScale: true }); // cada detalle empieza encuadrado
     elegirHerramienta("mover");
     mostrarEstado("", "#6B7280");
     dibujar();
@@ -417,71 +488,69 @@
     return Math.hypot(a.x - b.x, a.y - b.y);
   }
 
+  // Las herramientas se colocan con CLICS o TOQUES. Si el puntero se arrastra, es para mover
+  // el gráfico y no se dibuja nada: así el gráfico nunca queda bloqueado.
   function alPresionar(e) {
     if (!ui || (e.button !== undefined && e.button > 0)) return;
-    const pos = posicion(e);
-    if (!dentroDelGrafico(pos)) return;
-
-    if (estado.herramienta === "mover") {
-      estado.inicio = pos;
-      return;
-    }
-
-    const punto = dePixel(pos);
-    if (!punto) return;
-
-    if (estado.herramienta === "horizontal") {
-      agregar({ tipo: "horizontal", color: estado.color, a: { x: 0, y: punto.y }, b: { x: 0, y: punto.y } });
-      return;
-    }
-
-    if (!estado.enCurso) {
-      estado.enCurso = { tipo: estado.herramienta, color: estado.color, a: punto, b: punto, pixelA: pos };
-      estado.arrastrando = true;
-    } else {
-      estado.enCurso.b = punto;
-      terminarTrazo();
-    }
-    dibujar();
+    estado.presionado = posicion(e);
   }
 
   function alMover(e) {
-    if (!ui || !estado.enCurso) return;
+    if (!ui || estado.herramienta === "mover" || e.buttons) return; // sin dibujar mientras se arrastra
     const pos = posicion(e);
-    const punto = dePixel(pos);
-    if (!punto) return;
-    estado.enCurso.b = punto;
+    if (!dentroDelGrafico(pos)) {
+      if (estado.hover) {
+        estado.hover = null;
+        dibujar();
+      }
+      return;
+    }
+    const punto = puntoDesdePixel(pos);
+    estado.hover = punto;
+    if (estado.enCurso && punto) estado.enCurso.b = { x: punto.x, y: punto.y };
     dibujar();
   }
 
   function alSoltar(e) {
     if (!ui) return;
+    const inicio = estado.presionado;
+    estado.presionado = null;
+    if (!inicio) return;
     const pos = posicion(e);
+    if (distancia(inicio, pos) > MIN_ARRASTRE) return; // fue un arrastre: el gráfico se movió
+    if (!dentroDelGrafico(pos)) return;
 
     if (estado.herramienta === "mover") {
-      if (estado.inicio && distancia(estado.inicio, pos) < MIN_ARRASTRE && dentroDelGrafico(pos)) {
-        seleccionarEn(pos);
-      }
-      estado.inicio = null;
+      seleccionarEn(pos);
       return;
     }
 
-    if (estado.arrastrando && estado.enCurso) {
-      estado.arrastrando = false;
-      if (distancia(estado.enCurso.pixelA, pos) >= MIN_ARRASTRE) {
-        const punto = dePixel(pos);
-        if (punto) estado.enCurso.b = punto;
-        terminarTrazo();
-        dibujar();
-      }
+    const punto = puntoDesdePixel(pos);
+    if (!punto) return;
+    const p = { x: punto.x, y: punto.y };
+
+    if (estado.herramienta === "horizontal") {
+      agregar({ tipo: "horizontal", color: estado.color, a: { x: 0, y: p.y }, b: { x: 0, y: p.y } });
+      return;
+    }
+
+    if (!estado.enCurso) {
+      estado.enCurso = { tipo: estado.herramienta, color: estado.color, a: p, b: p };
+      estado.hover = punto;
+      dibujar();
+    } else {
+      estado.enCurso.b = p;
+      terminarTrazo();
     }
   }
 
   function terminarTrazo() {
     const t = estado.enCurso;
     estado.enCurso = null;
-    estado.arrastrando = false;
-    if (t.a.x === t.b.x && t.a.y === t.b.y) return; // un toque doble sin mover no dibuja nada
+    if (t.a.x === t.b.x && t.a.y === t.b.y) {
+      dibujar();
+      return; // dos toques en el mismo punto no dibujan nada
+    }
     agregar({ tipo: t.tipo, color: t.color, a: t.a, b: t.b });
   }
 
@@ -634,6 +703,23 @@
     }
   }
 
+  // Anillo que muestra dónde se colocará el punto (relleno si el imán lo pegó a una vela).
+  function pintarGuia() {
+    const h = estado.hover;
+    if (!h || estado.herramienta === "mover") return;
+    const p = aPixel(h);
+    if (!p) return;
+    const ctx = ui.ctx;
+    ctx.setLineDash([]);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = estado.color;
+    ctx.fillStyle = h.pegado ? estado.color : "#FFFFFF";
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, h.pegado ? 5 : 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
   function dibujar() {
     if (!ui || !infoGrafico()) return;
     const { canvas, ctx, contenedor } = ui;
@@ -655,6 +741,7 @@
     ctx.clip();
     estado.dibujos.forEach((d, i) => pintar(d, i === estado.seleccionado, false));
     if (estado.enCurso) pintar(estado.enCurso, false, true);
+    pintarGuia();
     ctx.restore();
   }
 

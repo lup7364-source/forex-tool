@@ -12,8 +12,9 @@ Idea del libro (resumen):
      numeros redondos 00/50 justo delante).
 
 Este modulo NO depende de la base de datos: recibe una lista de velas (dicts) en orden
-cronologico y devuelve senales con entry, TP y SL.  TP y SL se miden desde el ENTRY
-(compra: TP arriba / SL abajo; venta al reves).  Aqui: TP = 10 pips y SL = 10 pips.
+cronologico y devuelve senales con entry, TP y SL.  El ENTRY es el CIERRE de la vela de
+entrada (la que rompe la signal bar) y TP y SL se miden desde ese cierre (compra: TP arriba
+/ SL abajo; venta al reves).  Aqui: TP = 10 pips y SL = 10 pips.
 
 Cada vela debe ser un dict con: timestamp, open, high, low, close, ema
 (ema = EMA_21 que ya guardas en candles.variables).
@@ -39,8 +40,8 @@ NOMBRE_ESTRATEGIA = "DD"          # nombre con el que se guarda en points.estrat
 
 CFG = {
     "pip": 0.0001,                # AUDUSD y la mayoria de pares. JPY = 0.01 (se autodetecta en main)
-    "tp_pips": 10,                # take profit desde el entry
-    "sl_pips": 10,                # stop loss desde el entry
+    "tp_pips": 10,                # take profit desde el cierre de la vela de entrada
+    "sl_pips": 10,                # stop loss desde el cierre de la vela de entrada
     "entry_offset_pips": 1.0,     # el libro: la signal bar se rompe cuando el precio va 1 pip mas alla
 
     # --- dojis ---
@@ -249,8 +250,9 @@ def _detectar_buy(v, i, cfg, diag=None):
     if rango_leg <= 0 or rango_doj > cfg["doji_vs_trend_ratio"] * rango_leg:
         return _no(diag, ETAPAS[8])
 
-    # 8) TP / SL desde el entry
-    entry = nivel
+    # 8) TP / SL desde el CIERRE de la vela de entrada (la vela que rompe la signal bar).
+    #    Compra: TP 10 pips arriba del cierre y SL 10 pips abajo. Venta: al reves.
+    entry = v[i]["close"]
     tp = entry + cfg["tp_pips"] * p
     sl = entry - cfg["sl_pips"] * p
 
