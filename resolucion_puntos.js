@@ -16,6 +16,15 @@
 //     en los puntos antiguos se deja sin resolver.
 //   * Puntos nuevos usan el TP y SL guardados; los antiguos, la regla de Bollinger.
 //
+// Estrategia DD: las velas que forman la señal se pintan en otro color (los dojis en violeta y la
+// signal bar, la que se rompe, en naranja).
+//
+// PJ1 y DD: el TP y el SL se miden SIEMPRE desde el cierre de la vela de señal, a 10 pips
+// (compra: TP arriba y SL abajo; venta: TP abajo y SL arriba). Si un punto antiguo tiene
+// guardados otros valores, se dibujan los de 10 pips y se avisa en la leyenda.
+//
+// Si abres el punto desde el botón de PJ1 o de DD, solo se dibujan las líneas y la leyenda de
+// esa estrategia (una misma vela puede tener puntos de las dos).
 // En el gráfico se dibujan además tres líneas por punto: Entry (gris, punteada), TP (verde)
 // y SL (rojo), para ver exactamente a qué precio se evaluó. La leyenda de debajo indica
 // el precio del Entry, el máximo y el mínimo de la vela que cerró el punto, y los pips: el resultado
@@ -28,10 +37,14 @@
   const MAX_VELAS_ADELANTE = 200;
   const VELAS_EXTRA_DESPUES = 3; // velas que se muestran después de la que cerró el punto
   const AMBIGUO_ES_SL = ["PJ1", "DD"];
+  const ESTRATEGIAS_10_PIPS = ["PJ1", "DD"]; // TP y SL fijos desde el cierre de la vela de señal
+  const PIPS_OBJETIVO = 10;
 
   const VERDE = { relleno: "#16A34A", borde: "#15803D" };
   const ROJO = { relleno: "#DC2626", borde: "#B91C1C" };
   const AMARILLO = "#F5C518";
+  const VIOLETA = { relleno: "#8B5CF6", borde: "#6D28D9" }; // dojis de la señal DD
+  const NARANJA = { relleno: "#F97316", borde: "#C2410C" }; // signal bar de la señal DD
 
   const original = verDetallePunto;
   let lineasPrecio = []; // líneas Entry/TP/SL dibujadas en el gráfico
@@ -55,7 +68,20 @@
   }
 
   function nivelesDelPunto(punto, entrada) {
-    // Puntos nuevos: TP y SL guardados.
+    // PJ1 y DD: 10 pips desde el CIERRE de la vela de señal (la definición correcta).
+    if (ESTRATEGIAS_10_PIPS.includes(punto.estrategia)) {
+      const cierre = Number(entrada.close);
+      const dist = PIPS_OBJETIVO * tamanoPip(entrada);
+      const compra = punto.direccion === "buy";
+      const tp = compra ? cierre + dist : cierre - dist;
+      const sl = compra ? cierre - dist : cierre + dist;
+      const tolerancia = 0.05 * tamanoPip(entrada);
+      const guardadoOk =
+        punto.tp != null && punto.sl != null &&
+        Math.abs(Number(punto.tp) - tp) < tolerancia && Math.abs(Number(punto.sl) - sl) < tolerancia;
+      return { tp, sl, antiguo: false, desviado: !guardadoOk, tpGuardado: punto.tp, slGuardado: punto.sl };
+    }
+    // Otros puntos con TP y SL guardados.
     if (punto.tp != null && punto.sl != null) {
       return { tp: Number(punto.tp), sl: Number(punto.sl), antiguo: false };
     }
@@ -82,6 +108,7 @@
     const niveles = nivelesDelPunto(punto, entrada);
     if (!niveles) return null;
     const { tp, sl, antiguo } = niveles;
+    const aviso = { desviado: !!niveles.desviado, tpGuardado: niveles.tpGuardado, slGuardado: niveles.slGuardado };
     const compra = punto.direccion === "buy";
     const pip = tamanoPip(entrada);
     const entry = precioEntrada(punto, entrada, tp);
@@ -98,7 +125,7 @@
       // Hasta dónde llegó esa vela, en pips, a favor y en contra de la operación.
       const aFavor = (compra ? alto - entry : entry - bajo) / pip;
       const enContra = (compra ? entry - bajo : alto - entry) / pip;
-      const extra = { tp, sl, entry, indice: i, vela: c, pipsTp, pipsSl, aFavor, enContra };
+      const extra = { ...aviso, tp, sl, entry, indice: i, vela: c, pipsTp, pipsSl, aFavor, enContra };
 
       if (tocoTp && tocoSl) {
         const comoSl = !antiguo && AMBIGUO_ES_SL.includes(punto.estrategia);
@@ -107,10 +134,10 @@
       if (tocoTp) return { ...extra, tipo: "tp" };
       if (tocoSl) return { ...extra, tipo: "sl" };
     }
-    return { tp, sl, entry, indice: -1, vela: null, tipo: "pendiente" };
+    return { ...aviso, tp, sl, entry, pipsTp, pipsSl, indice: -1, vela: null, tipo: "pendiente" };
   }
 
-  function datosDeVelas(rango, entrada, colores) {
+  function datosDeVelas(rango, entrada, colores, patron) {
     return rango.map((c) => {
       const dato = {
         time: Math.floor(new Date(c.timestamp).getTime() / 1000),
@@ -120,8 +147,14 @@
         close: c.close,
       };
       const marca = colores.get(c.timestamp);
+      const velaSenal = patron ? patron.get(c.timestamp) : null;
       if (marca) {
         const paleta = marca === "tp" ? VERDE : ROJO;
+        dato.color = paleta.relleno;
+        dato.borderColor = paleta.borde;
+        dato.wickColor = paleta.borde;
+      } else if (velaSenal) {
+        const paleta = velaSenal === "senal" ? NARANJA : VIOLETA;
         dato.color = paleta.relleno;
         dato.borderColor = paleta.borde;
         dato.wickColor = paleta.borde;
@@ -161,8 +194,8 @@
   function dibujarLineas(info, etiqueta, r) {
     [
       { precio: r.entry, color: "#6B7280", estilo: 2, titulo: `${etiqueta} Entry` },
-      { precio: r.tp, color: VERDE.relleno, estilo: 0, titulo: `${etiqueta} TP` },
-      { precio: r.sl, color: ROJO.relleno, estilo: 0, titulo: `${etiqueta} SL` },
+      { precio: r.tp, color: VERDE.relleno, estilo: 0, titulo: `${etiqueta} TP +${r.pipsTp.toFixed(1)}` },
+      { precio: r.sl, color: ROJO.relleno, estilo: 0, titulo: `${etiqueta} SL -${r.pipsSl.toFixed(1)}` },
     ].forEach((l) => {
       lineasPrecio.push(
         info.serie.createPriceLine({
@@ -193,10 +226,15 @@
 
     const { data: puntos, error: errorPuntos } = await supabaseClient
       .from("points")
-      .select("id, direccion, estrategia, tp, sl, tp_pips, resultado")
+      .select("id, direccion, estrategia, tp, sl, tp_pips, detalle, resultado")
       .eq("candle_id", entrada.id)
       .order("id", { ascending: true });
     if (errorPuntos || !puntos || puntos.length === 0) return;
+
+    // Si se abrió desde el botón de PJ1 o de DD, se muestran solo los puntos de esa estrategia.
+    const filtro = window.__estrategiaDetalle || null;
+    window.__estrategiaDetalle = null;
+    const aMostrar = filtro && puntos.some((p) => p.estrategia === filtro) ? puntos.filter((p) => p.estrategia === filtro) : puntos;
 
     const { data: futuras, error: errorVelas } = await supabaseClient
       .from("candles")
@@ -211,10 +249,12 @@
     if (velaDetalleActual !== entrada) return; // se abrió otro detalle mientras tanto
 
     const colores = new Map(); // timestamp de la vela -> "tp" | "sl"
+    const patron = new Map(); // timestamp de la vela -> "doji" | "senal" (velas de la señal DD)
     const lineas = [];
     let indiceMaximo = -1;
+    const indiceEntrada = rangoVelasDetalle.findIndex((c) => c.timestamp === entrada.timestamp);
 
-    for (const punto of puntos) {
+    for (const punto of aMostrar) {
       const r = resolverPunto(punto, entrada, futuras);
       const nombre = `${punto.estrategia || "Antiguo"} ${String(punto.direccion || "?").toUpperCase()}`;
       if (!r) {
@@ -222,7 +262,33 @@
         continue;
       }
 
-      const niveles = `Entry ${r.entry.toFixed(5)} · TP ${r.tp.toFixed(5)} · SL ${r.sl.toFixed(5)}`;
+      const niveles = `Entry (cierre) ${r.entry.toFixed(5)} · TP ${r.tp.toFixed(5)} · SL ${r.sl.toFixed(5)}`;
+      if (r.desviado) {
+        const guardado = r.tpGuardado != null ? `TP ${Number(r.tpGuardado).toFixed(5)} / SL ${Number(r.slGuardado).toFixed(5)}` : "sin TP/SL";
+        lineas.push(
+          `⚠ ${escapar(nombre)}: este punto tiene guardado ${guardado}, que no son 10 pips desde el cierre (versión anterior). ` +
+            `Aquí se dibujan los de 10 pips. Para corregirlo: DD → ejecuta el workflow con dd_historial; PJ1 → corre paso_tp_sl_10.sql.`
+        );
+      }
+
+      // Velas que formaron la señal DD
+      if (punto.estrategia === "DD") {
+        const det = punto.detalle;
+        if (det && Array.isArray(det.dojis) && indiceEntrada >= 0) {
+          det.dojis.forEach((off) => {
+            const v = rangoVelasDetalle[indiceEntrada + off];
+            if (v) patron.set(v.timestamp, "doji");
+          });
+          const vs = rangoVelasDetalle[indiceEntrada + det.senal];
+          if (vs) patron.set(vs.timestamp, "senal");
+          lineas.push(
+            `<span style="color:${VIOLETA.relleno}">■</span><span style="color:${NARANJA.relleno}">■</span> ${escapar(nombre)}: velas de la señal — ` +
+              `${det.dojis.length} dojis (violeta) y la signal bar que se rompió (naranja); la vela amarilla es la que la rompe.`
+          );
+        } else {
+          lineas.push(`${escapar(nombre)}: las velas de la señal todavía no están guardadas para este punto (ejecuta el workflow con dd_historial).`);
+        }
+      }
       const velaHL = r.vela ? ` · Vela: máx ${Number(r.vela.high).toFixed(5)} / mín ${Number(r.vela.low).toFixed(5)}` : "";
       if (info) dibujarLineas(info, punto.estrategia || "Antiguo", r);
       const despues = `${r.indice + 1} ${r.indice === 0 ? "vela" : "velas"} después`;
@@ -264,8 +330,8 @@
       }
     }
 
-    if (colores.size > 0 || ampliado) {
-      info.serie.setData(datosDeVelas(rangoVelasDetalle, entrada, colores));
+    if (colores.size > 0 || patron.size > 0 || ampliado) {
+      info.serie.setData(datosDeVelas(rangoVelasDetalle, entrada, colores, patron));
       if (ampliado) info.chart.timeScale().fitContent();
     }
 

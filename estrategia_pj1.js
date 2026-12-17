@@ -94,6 +94,9 @@
   // Al tocar un punto se abre el mismo detalle (gráfico + indicadores) que en "Ver puntos marcados".
   contenedor.addEventListener("click", (evento) => {
     const item = evento.target.closest(".punto-item");
-    if (item) verDetallePunto(item.dataset.candleId, item.dataset.resultado);
+    if (item) {
+      window.__estrategiaDetalle = "PJ1"; // para que el gráfico muestre solo las líneas de esta estrategia
+      verDetallePunto(item.dataset.candleId, item.dataset.resultado);
+    }
   });
 })();

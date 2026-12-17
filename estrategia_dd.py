@@ -30,7 +30,7 @@ detectar_dd.py (que importa este modulo).
 import math
 import sys
 import argparse
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass, asdict, field
 from typing import Optional, List
 
 # --------------------------------------------------------------------------------------
@@ -113,6 +113,8 @@ class Senal:
     sl_pips: float
     n_dojis: int
     retroceso: float     # fraccion del impulso retrocedida (0.5 = 50 %)
+    dojis: list = field(default_factory=list)  # indices de las velas doji del grupo
+    indice_senal: int = -1                     # indice de la signal bar (la que se rompe)
 
     def a_dict(self):
         return asdict(self)
@@ -128,6 +130,12 @@ class Senal:
             "sl": round(self.sl, 5),
             "tp_pips": self.tp_pips,
             "nota": f"{self.estrategia} {self.n_dojis} dojis, retroceso {self.retroceso:.0%}",
+            # Velas que forman la senal, en posiciones RELATIVAS a la vela de entrada
+            # (-1 = la vela justo antes). La pagina las pinta en el grafico.
+            "detalle": {
+                "dojis": [d - self.indice for d in self.dojis],
+                "senal": self.indice_senal - self.indice,
+            },
         }
 
 
@@ -270,7 +278,11 @@ def _detectar_buy(v, i, cfg, diag=None):
         if _pips(nivel_r - entry, p) <= cfg["tp_pips"]:
             return _no(diag, ETAPAS[10])
 
-    return {"entry": entry, "tp": tp, "sl": sl, "n_dojis": len(idx), "retroceso": retr}
+    # signal bar: el doji con el maximo mas alto (en la venta, espejo: el del minimo mas bajo)
+    signal = max(idx, key=lambda k: (v[k]["high"], k))
+
+    return {"entry": entry, "tp": tp, "sl": sl, "n_dojis": len(idx), "retroceso": retr,
+            "dojis": list(idx), "senal": signal}
 
 
 # --------------------------------------------------------------------------------------
@@ -290,6 +302,8 @@ def _armar(lado, i, velas, r, cfg):
         sl_pips=cfg["sl_pips"],
         n_dojis=r["n_dojis"],
         retroceso=round(r["retroceso"], 3),
+        dojis=r["dojis"],
+        indice_senal=r["senal"],
     )
 
 

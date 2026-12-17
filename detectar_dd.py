@@ -17,9 +17,17 @@ Dos modos:
       historial (sin avisos de Telegram). Se puede repetir sin problema:
       no duplica señales que ya existan.
 
-Cada punto se guarda con estrategia "DD", su TP y su SL. Después,
-evaluar_resultados.py lo marca como exitoso o fallido.
+Cada punto se guarda con estrategia "DD", su TP y su SL (10 pips desde el CIERRE de la vela
+de entrada) y el detalle de las velas que forman la señal (los dojis y la signal bar), que
+la página pinta en el gráfico. Después, evaluar_resultados.py lo marca como exitoso o fallido.
 Los puntos de otras estrategias no se tocan.
+
+En el modo --historial, los puntos DD que ya existían se CORRIGEN si les falta el detalle o si
+su TP/SL no coincide con la regla actual (en ese caso también se borra su resultado, para
+que se vuelva a evaluar).
+
+Antes de usarlo la primera vez con el detalle, corre en Supabase (paso_detalle_dd.sql):
+    alter table points add column if not exists detalle jsonb;
 
 Requiere:
     pip install requests python-dotenv
@@ -63,12 +71,31 @@ def traer_filas(limite=None):
 
 
 def puntos_existentes():
-    """(candle_id, dirección) de los puntos DD ya guardados, para no duplicar."""
+    """Puntos DD ya guardados, por (candle_id, dirección), para no duplicar."""
     filas = db.seleccionar_todo(
         "points",
-        {"select": "id,candle_id,direccion", "estrategia": f"eq.{CODIGO}", "order": "id.asc"},
+        {"select": "id,candle_id,direccion,tp,sl,detalle", "estrategia": f"eq.{CODIGO}", "order": "id.asc"},
     )
-    return {(p["candle_id"], p["direccion"]) for p in filas}
+    return {(p["candle_id"], p["direccion"]): p for p in filas}
+
+
+def corregir_punto(fila, senal, candle_id):
+    """Pone al día un punto DD ya guardado. Devuelve True si cambió algo."""
+    nuevo = senal.a_point(candle_id)
+    cambios = {}
+    if fila.get("detalle") != nuevo["detalle"]:
+        cambios["detalle"] = nuevo["detalle"]
+    tp_sl_distintos = (
+        fila.get("tp") is None
+        or fila.get("sl") is None
+        or abs(float(fila["tp"]) - nuevo["tp"]) > 1e-6
+        or abs(float(fila["sl"]) - nuevo["sl"]) > 1e-6
+    )
+    if tp_sl_distintos:
+        cambios.update({"tp": nuevo["tp"], "sl": nuevo["sl"], "tp_pips": nuevo["tp_pips"], "resultado": None})
+    if cambios:
+        db.actualizar_por_ids("points", [fila["id"]], cambios)
+    return bool(cambios)
 
 
 def texto_exito():
@@ -124,15 +151,20 @@ def modo_historial():
 
     existentes = puntos_existentes()
     nuevas = []
+    corregidos = 0
     for s in senales:
-        clave = (filas[s.indice]["id"], s.lado)
+        candle_id = filas[s.indice]["id"]
+        clave = (candle_id, s.lado)
         if clave in existentes:
+            if corregir_punto(existentes[clave], s, candle_id):
+                corregidos += 1
             continue
-        nuevas.append(s.a_point(filas[s.indice]["id"]))
-        existentes.add(clave)
+        nuevas.append(s.a_point(candle_id))
+        existentes[clave] = {}
 
     db.insertar("points", nuevas)
     print(f"{len(nuevas)} punto(s) nuevo(s) guardado(s) en points (sin avisos de Telegram).")
+    print(f"{corregidos} punto(s) que ya existían se pusieron al día (detalle de la señal o TP/SL desde el cierre).")
 
     # Resumen de lectura rápida (el resultado oficial lo guarda evaluar_resultados.py)
     resultados = {"exitoso": 0, "fallido": 0, "pendiente": 0}
@@ -175,7 +207,7 @@ def modo_normal():
 
         try:
             db.insertar("points", [s.a_point(fila["id"])])
-            existentes.add(clave)
+            existentes[clave] = {}
             print(f"Punto guardado: {NOMBRE} {s.lado} en {fila['timestamp']}")
         except Exception as error:
             print(f"ERROR guardando el punto de {fila['timestamp']}: {error}")
