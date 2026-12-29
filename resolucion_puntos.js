@@ -36,8 +36,8 @@
 
   const MAX_VELAS_ADELANTE = 200;
   const VELAS_EXTRA_DESPUES = 3; // velas que se muestran después de la que cerró el punto
-  const AMBIGUO_ES_SL = ["PJ1", "DD", "FB"];
-  const ESTRATEGIAS_10_PIPS = ["PJ1", "DD", "FB"]; // TP y SL fijos desde el cierre de la vela de señal
+  const AMBIGUO_ES_SL = ["PJ1", "DD", "FB", "SB"];
+  const ESTRATEGIAS_10_PIPS = ["PJ1", "DD", "FB", "SB"]; // TP y SL fijos desde el cierre de la vela de señal
   const PIPS_OBJETIVO = 10;
 
   const VERDE = { relleno: "#16A34A", borde: "#15803D" };
@@ -276,6 +276,21 @@
         patron.set(rangoVelasDetalle[indiceEntrada - 1].timestamp, "senal");
         lineas.push(
           `<span style="color:${NARANJA.relleno}">■</span> ${escapar(nombre)}: vela gatillo (naranja); la vela amarilla es la que la rompe.`
+        );
+      }
+
+      // SB: las dos velas gatillo (naranja) y la primera ruptura (violeta)
+      if (punto.estrategia === "SB" && punto.detalle && indiceEntrada >= 0) {
+        const marcar = (off, tipo) => {
+          const v = rangoVelasDetalle[indiceEntrada + off];
+          if (v) patron.set(v.timestamp, tipo);
+        };
+        marcar(punto.detalle.gatillo1, "senal");
+        marcar(punto.detalle.ruptura1, "doji");
+        marcar(punto.detalle.gatillo2, "senal");
+        lineas.push(
+          `<span style="color:${NARANJA.relleno}">■</span> ${escapar(nombre)}: velas gatillo (naranja) · ` +
+            `<span style="color:${VIOLETA.relleno}">■</span> primera ruptura (violeta); la vela amarilla es la segunda ruptura.`
         );
       }
 

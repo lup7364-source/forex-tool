@@ -31,7 +31,7 @@ import supabase_rest as db
 MAX_VELAS_ADELANTE = 200
 
 # Estrategias donde tocar TP y SL en la misma vela cuenta como fallido
-AMBIGUO_ES_FALLIDO = {"PJ1", "DD", "FB"}
+AMBIGUO_ES_FALLIDO = {"PJ1", "DD", "FB", "SB"}
 
 
 def calcular_tp_sl(direccion, vela):

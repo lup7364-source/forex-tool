@@ -225,6 +225,39 @@
         <p id="fbMensaje" class="msg msg-loading"></p>
         <div id="fbContenedor"></div>
       </div>
+
+      <div class="divider"></div>
+
+      <button id="btnEstrategiaSB" class="btn btn-secondary btn-block">Estrategia SB</button>
+
+      <div id="estrategiaSB" class="reveal" style="display:none;">
+        <div class="candle-info">
+          <span class="candle-label">Estrategia SB (Second Break) · TP 10 pips / SL 10 pips · incluye el historial</span>
+        </div>
+
+        <div class="score-row">
+          <span class="score-label">Porcentaje de éxito</span>
+          <span id="sbPorcentaje" class="score-value"></span>
+        </div>
+        <p id="sbDetalle" class="msg msg-loading"></p>
+        <p class="msg msg-loading">Con TP y SL iguales hace falta más de 50% de éxito para no perder, antes de costos del bróker.</p>
+
+        <div class="score-row">
+          <span class="score-label">Exitosos</span>
+          <span id="sbExitosos" class="score-value" style="color:var(--teal);"></span>
+        </div>
+        <div class="score-row">
+          <span class="score-label">Fallidos</span>
+          <span id="sbFallidos" class="score-value" style="color:var(--rose);"></span>
+        </div>
+        <div class="score-row">
+          <span class="score-label">Pendientes</span>
+          <span id="sbPendientes" class="score-value"></span>
+        </div>
+
+        <p id="sbMensaje" class="msg msg-loading"></p>
+        <div id="sbContenedor"></div>
+      </div>
     </section>
 
   </main>
@@ -360,11 +393,12 @@
   <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="app.js?v=19"></script>
-  <script src="resolucion_puntos.js?v=2"></script>
+  <script src="resolucion_puntos.js?v=3"></script>
   <script src="herramientas_grafico.js?v=1"></script>
   <script src="similares_lejanos.js?v=1"></script>
   <script src="estrategia_pj1.js?v=1"></script>
   <script src="estrategia_dd.js?v=1"></script>
   <script src="estrategia_fb.js?v=1"></script>
+  <script src="estrategia_sb.js?v=1"></script>
 </body>
 </html>

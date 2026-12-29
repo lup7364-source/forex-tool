@@ -26,6 +26,11 @@ on:
         type: boolean
         required: false
         default: false
+      sb_historial:
+        description: "Estrategia SB: guardar en points las señales de TODO el historial de velas (sin avisos de Telegram)"
+        type: boolean
+        required: false
+        default: false
 
 # Evita que dos corridas se pisen entre sí
 concurrency:
@@ -108,6 +113,22 @@ jobs:
             python detectar_fb.py --historial
           else
             python detectar_fb.py
+          fi
+
+      # Estrategia SB (Second Break): guarda sus señales en points y avisa por Telegram.
+      - name: Ejecutar detectar_sb.py
+        if: ${{ !cancelled() }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SB_HISTORIAL: ${{ inputs.sb_historial }}
+        run: |
+          if [ "$SB_HISTORIAL" = "true" ]; then
+            python detectar_sb.py --historial
+          else
+            python detectar_sb.py
           fi
 
       - name: Ejecutar evaluar_resultados.py
