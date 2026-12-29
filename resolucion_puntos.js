@@ -36,8 +36,8 @@
 
   const MAX_VELAS_ADELANTE = 200;
   const VELAS_EXTRA_DESPUES = 3; // velas que se muestran después de la que cerró el punto
-  const AMBIGUO_ES_SL = ["PJ1", "DD"];
-  const ESTRATEGIAS_10_PIPS = ["PJ1", "DD"]; // TP y SL fijos desde el cierre de la vela de señal
+  const AMBIGUO_ES_SL = ["PJ1", "DD", "FB"];
+  const ESTRATEGIAS_10_PIPS = ["PJ1", "DD", "FB"]; // TP y SL fijos desde el cierre de la vela de señal
   const PIPS_OBJETIVO = 10;
 
   const VERDE = { relleno: "#16A34A", borde: "#15803D" };
@@ -268,6 +268,14 @@
         lineas.push(
           `⚠ ${escapar(nombre)}: este punto tiene guardado ${guardado}, que no son 10 pips desde el cierre (versión anterior). ` +
             `Aquí se dibujan los de 10 pips. Para corregirlo: DD → ejecuta el workflow con dd_historial; PJ1 → corre paso_tp_sl_10.sql.`
+        );
+      }
+
+      // FB: la vela gatillo es la anterior a la marcada (la que rompe)
+      if (punto.estrategia === "FB" && indiceEntrada > 0) {
+        patron.set(rangoVelasDetalle[indiceEntrada - 1].timestamp, "senal");
+        lineas.push(
+          `<span style="color:${NARANJA.relleno}">■</span> ${escapar(nombre)}: vela gatillo (naranja); la vela amarilla es la que la rompe.`
         );
       }
 

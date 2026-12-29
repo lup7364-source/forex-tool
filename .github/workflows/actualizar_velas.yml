@@ -21,6 +21,11 @@ on:
         type: boolean
         required: false
         default: false
+      fb_historial:
+        description: "Estrategia FB: guardar en points las señales de TODO el historial de velas (sin avisos de Telegram)"
+        type: boolean
+        required: false
+        default: false
 
 # Evita que dos corridas se pisen entre sí
 concurrency:
@@ -87,6 +92,22 @@ jobs:
             python detectar_dd.py --historial
           else
             python detectar_dd.py
+          fi
+
+      # Estrategia FB (First Break): guarda sus señales en points y avisa por Telegram.
+      - name: Ejecutar detectar_fb.py
+        if: ${{ !cancelled() }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          FB_HISTORIAL: ${{ inputs.fb_historial }}
+        run: |
+          if [ "$FB_HISTORIAL" = "true" ]; then
+            python detectar_fb.py --historial
+          else
+            python detectar_fb.py
           fi
 
       - name: Ejecutar evaluar_resultados.py
