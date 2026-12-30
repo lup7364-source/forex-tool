@@ -36,6 +36,11 @@ on:
         type: boolean
         required: false
         default: false
+      rb_historial:
+        description: "Estrategia RB: guardar en points las señales de TODO el historial de velas (sin avisos de Telegram)"
+        type: boolean
+        required: false
+        default: false
 
 # Evita que dos corridas se pisen entre sí
 concurrency:
@@ -150,6 +155,22 @@ jobs:
             python detectar_bb.py --historial
           else
             python detectar_bb.py
+          fi
+
+      # Estrategia RB (Range Break): guarda sus señales en points y avisa por Telegram.
+      - name: Ejecutar detectar_rb.py
+        if: ${{ !cancelled() }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          RB_HISTORIAL: ${{ inputs.rb_historial }}
+        run: |
+          if [ "$RB_HISTORIAL" = "true" ]; then
+            python detectar_rb.py --historial
+          else
+            python detectar_rb.py
           fi
 
       - name: Ejecutar evaluar_resultados.py

@@ -36,8 +36,8 @@
 
   const MAX_VELAS_ADELANTE = 200;
   const VELAS_EXTRA_DESPUES = 3; // velas que se muestran después de la que cerró el punto
-  const AMBIGUO_ES_SL = ["PJ1", "DD", "FB", "SB", "BB"];
-  const ESTRATEGIAS_10_PIPS = ["PJ1", "DD", "FB", "SB", "BB"]; // TP y SL fijos desde el cierre de la vela de señal
+  const AMBIGUO_ES_SL = ["PJ1", "DD", "FB", "SB", "BB", "RB"];
+  const ESTRATEGIAS_10_PIPS = ["PJ1", "DD", "FB", "SB", "BB", "RB"]; // TP y SL fijos desde el cierre de la vela de señal
   const PIPS_OBJETIVO = 10;
 
   const VERDE = { relleno: "#16A34A", borde: "#15803D" };
@@ -304,6 +304,23 @@
         lineas.push(
           `<span style="color:${VIOLETA.relleno}">■</span> ${escapar(nombre)}: caja (violeta) · línea rota ${Number(d.linea).toFixed(5)} · ` +
             `<span style="color:${NARANJA.relleno}">■</span> vela gatillo (naranja); la vela amarilla rompe la caja.`
+        );
+      }
+
+      // RB: velas que tocan el techo o el suelo (violeta) y vela gatillo (naranja)
+      if (punto.estrategia === "RB" && punto.detalle && indiceEntrada >= 0) {
+        const d = punto.detalle;
+        for (let off = d.inicio_rango; off < 0; off++) {
+          const v = rangoVelasDetalle[indiceEntrada + off];
+          if (!v) continue; // el rango puede empezar antes de lo que muestra el gráfico
+          if (off === -1) patron.set(v.timestamp, "senal");
+          else if (Math.abs(v.high - d.techo) <= 0.000201 || Math.abs(v.low - d.suelo) <= 0.000201)
+            patron.set(v.timestamp, "doji");
+        }
+        lineas.push(
+          `<span style="color:${VIOLETA.relleno}">■</span> ${escapar(nombre)}: toques del rango (violeta) · ` +
+            `${Number(d.suelo).toFixed(5)} – ${Number(d.techo).toFixed(5)} · ` +
+            `<span style="color:${NARANJA.relleno}">■</span> vela gatillo (naranja); la vela amarilla rompe el rango.`
         );
       }
 
