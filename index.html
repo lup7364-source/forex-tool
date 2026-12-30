@@ -8,6 +8,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css?v=11">
+  <style>
+    .grid-estrategias { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+    .grid-estrategias .btn { min-height: 72px; background: var(--surface-2); }
+    .grid-estrategias .btn.activa { border-color: var(--teal); color: var(--teal); background: var(--teal-dim); }
+  </style>
 </head>
 <body>
 
@@ -129,7 +134,15 @@
 
       <div class="divider"></div>
 
-      <button id="btnEstrategiaPJ1" class="btn btn-secondary btn-block">Estrategia PJ1</button>
+      <h2>Estrategias</h2>
+      <!-- Cada estrategia nueva: su botón va dentro de esta cuadrícula y su panel debajo -->
+      <div id="gridEstrategias" class="grid-estrategias">
+        <button id="btnEstrategiaPJ1" class="btn btn-secondary">Estrategia PJ1</button>
+        <button id="btnEstrategiaDD" class="btn btn-secondary">Estrategia DD</button>
+        <button id="btnEstrategiaFB" class="btn btn-secondary">Estrategia FB</button>
+        <button id="btnEstrategiaSB" class="btn btn-secondary">Estrategia SB</button>
+        <button id="btnEstrategiaBB" class="btn btn-secondary">Estrategia BB</button>
+      </div>
 
       <div id="estrategiaPJ1" class="reveal" style="display:none;">
         <div class="candle-info">
@@ -160,10 +173,6 @@
         <div id="pj1Contenedor"></div>
       </div>
 
-      <div class="divider"></div>
-
-      <button id="btnEstrategiaDD" class="btn btn-secondary btn-block">Estrategia DD</button>
-
       <div id="estrategiaDD" class="reveal" style="display:none;">
         <div class="candle-info">
           <span class="candle-label">Estrategia DD (Double Doji Break) · TP 10 pips / SL 10 pips · incluye el historial</span>
@@ -192,10 +201,6 @@
         <p id="ddMensaje" class="msg msg-loading"></p>
         <div id="ddContenedor"></div>
       </div>
-
-      <div class="divider"></div>
-
-      <button id="btnEstrategiaFB" class="btn btn-secondary btn-block">Estrategia FB</button>
 
       <div id="estrategiaFB" class="reveal" style="display:none;">
         <div class="candle-info">
@@ -226,10 +231,6 @@
         <div id="fbContenedor"></div>
       </div>
 
-      <div class="divider"></div>
-
-      <button id="btnEstrategiaSB" class="btn btn-secondary btn-block">Estrategia SB</button>
-
       <div id="estrategiaSB" class="reveal" style="display:none;">
         <div class="candle-info">
           <span class="candle-label">Estrategia SB (Second Break) · TP 10 pips / SL 10 pips · incluye el historial</span>
@@ -259,10 +260,6 @@
         <div id="sbContenedor"></div>
       </div>
 
-      <div class="divider"></div>
-
-      <button id="btnEstrategiaBB" class="btn btn-secondary btn-block">Estrategia BB</button>
-
       <div id="estrategiaBB" class="reveal" style="display:none;">
         <div class="candle-info">
           <span class="candle-label">Estrategia BB (Block Break) · TP 10 pips / SL 10 pips · incluye el historial</span>
@@ -291,6 +288,7 @@
         <p id="bbMensaje" class="msg msg-loading"></p>
         <div id="bbContenedor"></div>
       </div>
+
     </section>
 
   </main>
@@ -434,5 +432,21 @@
   <script src="estrategia_fb.js?v=1"></script>
   <script src="estrategia_sb.js?v=1"></script>
   <script src="estrategia_bb.js?v=1"></script>
+  <script>
+    // Cuadrícula de estrategias: deja abierto un solo panel y resalta su botón.
+    // Va DESPUÉS de los estrategia_xx.js, que son los que abren y cierran cada panel.
+    (function () {
+      const botones = document.querySelectorAll("#gridEstrategias .btn");
+      const panelDe = (b) => document.getElementById(b.id.replace("btnEstrategia", "estrategia"));
+      botones.forEach((boton) => {
+        boton.addEventListener("click", () => {
+          botones.forEach((otro) => {
+            if (otro !== boton) panelDe(otro).style.display = "none";
+            otro.classList.toggle("activa", panelDe(otro).style.display !== "none");
+          });
+        });
+      });
+    })();
+  </script>
 </body>
 </html>
