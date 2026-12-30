@@ -36,8 +36,8 @@
 
   const MAX_VELAS_ADELANTE = 200;
   const VELAS_EXTRA_DESPUES = 3; // velas que se muestran después de la que cerró el punto
-  const AMBIGUO_ES_SL = ["PJ1", "DD", "FB", "SB", "BB", "RB"];
-  const ESTRATEGIAS_10_PIPS = ["PJ1", "DD", "FB", "SB", "BB", "RB"]; // TP y SL fijos desde el cierre de la vela de señal
+  const AMBIGUO_ES_SL = ["PJ1", "DD", "FB", "SB", "BB", "RB", "IRB"];
+  const ESTRATEGIAS_10_PIPS = ["PJ1", "DD", "FB", "SB", "BB", "RB", "IRB"]; // TP y SL fijos desde el cierre de la vela de señal
   const PIPS_OBJETIVO = 10;
 
   const VERDE = { relleno: "#16A34A", borde: "#15803D" };
@@ -321,6 +321,20 @@
           `<span style="color:${VIOLETA.relleno}">■</span> ${escapar(nombre)}: toques del rango (violeta) · ` +
             `${Number(d.suelo).toFixed(5)} – ${Number(d.techo).toFixed(5)} · ` +
             `<span style="color:${NARANJA.relleno}">■</span> vela gatillo (naranja); la vela amarilla rompe el rango.`
+        );
+      }
+
+      // IRB: velas de la caja interior (violeta) y vela gatillo (naranja)
+      if (punto.estrategia === "IRB" && punto.detalle && indiceEntrada >= 0) {
+        const d = punto.detalle;
+        for (let off = d.inicio_caja; off < 0; off++) {
+          const v = rangoVelasDetalle[indiceEntrada + off];
+          if (v) patron.set(v.timestamp, off === -1 ? "senal" : "doji");
+        }
+        lineas.push(
+          `<span style="color:${VIOLETA.relleno}">■</span> ${escapar(nombre)}: caja interior (violeta) · línea rota ${Number(d.linea).toFixed(5)} · ` +
+            `rango ${Number(d.suelo).toFixed(5)} – ${Number(d.techo).toFixed(5)} · ` +
+            `<span style="color:${NARANJA.relleno}">■</span> vela gatillo (naranja); la vela amarilla rompe la caja.`
         );
       }
 
