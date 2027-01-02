@@ -66,6 +66,11 @@ on:
         type: boolean
         required: false
         default: false
+      penetrante_historial:
+        description: "Estrategia Penetrante: guardar en points las señales de TODO el historial (sin avisos de Telegram)"
+        type: boolean
+        required: false
+        default: false
 
 # Evita que dos corridas se pisen entre sí
 concurrency:
@@ -276,6 +281,22 @@ jobs:
             python detectar_nube_oscura.py --historial
           else
             python detectar_nube_oscura.py
+          fi
+
+      # Estrategia Penetrante: guarda sus señales en points y avisa por Telegram.
+      - name: Ejecutar detectar_penetrante.py
+        if: ${{ !cancelled() }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          PENETRANTE_HISTORIAL: ${{ inputs.penetrante_historial }}
+        run: |
+          if [ "$PENETRANTE_HISTORIAL" = "true" ]; then
+            python detectar_penetrante.py --historial
+          else
+            python detectar_penetrante.py
           fi
 
       - name: Ejecutar evaluar_resultados.py

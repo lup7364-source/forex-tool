@@ -36,8 +36,8 @@
 
   const MAX_VELAS_ADELANTE = 200;
   const VELAS_EXTRA_DESPUES = 3; // velas que se muestran después de la que cerró el punto
-  const AMBIGUO_ES_SL = ["PJ1", "DD", "FB", "SB", "BB", "RB", "IRB", "MT", "HC", "EV", "NO"];
-  const ESTRATEGIAS_10_PIPS = ["PJ1", "DD", "FB", "SB", "BB", "RB", "IRB", "MT", "HC", "EV", "NO"]; // TP y SL fijos desde el cierre de la vela de señal
+  const AMBIGUO_ES_SL = ["PJ1", "DD", "FB", "SB", "BB", "RB", "IRB", "MT", "HC", "EV", "NO", "PE"];
+  const ESTRATEGIAS_10_PIPS = ["PJ1", "DD", "FB", "SB", "BB", "RB", "IRB", "MT", "HC", "EV", "NO", "PE"]; // TP y SL fijos desde el cierre de la vela de señal
   const PIPS_OBJETIVO = 10;
 
   const VERDE = { relleno: "#16A34A", borde: "#15803D" };
@@ -364,6 +364,15 @@
         patron.set(rangoVelasDetalle[indiceEntrada - 1].timestamp, "senal");
         lineas.push(
           `<span style="color:${NARANJA.relleno}">■</span> ${escapar(nombre)}: vela alcista (naranja); la vela amarilla es la nube oscura.`
+        );
+      }
+
+      // Penetrante: detalle.patron indica la 2.ª vela del patrón o la 1.ª si hubo confirmación
+      if (punto.estrategia === "PE" && indiceEntrada > 0) {
+        const inicio = indiceEntrada + ((punto.detalle && punto.detalle.patron) || -1);
+        if (rangoVelasDetalle[inicio]) patron.set(rangoVelasDetalle[inicio].timestamp, "senal");
+        lineas.push(
+          `<span style="color:${NARANJA.relleno}">■</span> ${escapar(nombre)}: vela bajista (naranja); la vela amarilla penetra más de la mitad de su cuerpo.`
         );
       }
 

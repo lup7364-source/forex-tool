@@ -148,6 +148,7 @@
         <button id="btnEstrategiaHC" class="btn btn-secondary">Estrategia Hombre colgado</button>
         <button id="btnEstrategiaEV" class="btn btn-secondary">Estrategia Envolvente</button>
         <button id="btnEstrategiaNO" class="btn btn-secondary">Estrategia Nube oscura</button>
+        <button id="btnEstrategiaPE" class="btn btn-secondary">Estrategia Penetrante</button>
       </div>
 
       <div id="estrategiaPJ1" class="reveal" style="display:none;">
@@ -469,6 +470,35 @@
         <div id="noContenedor"></div>
       </div>
 
+      <div id="estrategiaPE" class="reveal" style="display:none;">
+        <div class="candle-info">
+          <span class="candle-label">Estrategia Penetrante (solo compras) · TP 10 pips / SL 10 pips · incluye el historial</span>
+        </div>
+
+        <div class="score-row">
+          <span class="score-label">Porcentaje de éxito</span>
+          <span id="pePorcentaje" class="score-value"></span>
+        </div>
+        <p id="peDetalle" class="msg msg-loading"></p>
+        <p class="msg msg-loading">Con TP y SL iguales hace falta más de 50% de éxito para no perder, antes de costos del bróker.</p>
+
+        <div class="score-row">
+          <span class="score-label">Exitosos</span>
+          <span id="peExitosos" class="score-value" style="color:var(--teal);"></span>
+        </div>
+        <div class="score-row">
+          <span class="score-label">Fallidos</span>
+          <span id="peFallidos" class="score-value" style="color:var(--rose);"></span>
+        </div>
+        <div class="score-row">
+          <span class="score-label">Pendientes</span>
+          <span id="pePendientes" class="score-value"></span>
+        </div>
+
+        <p id="peMensaje" class="msg msg-loading"></p>
+        <div id="peContenedor"></div>
+      </div>
+
     </section>
 
   </main>
@@ -604,7 +634,7 @@
   <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="app.js?v=19"></script>
-  <script src="resolucion_puntos.js?v=10"></script>
+  <script src="resolucion_puntos.js?v=11"></script>
   <script src="herramientas_grafico.js?v=1"></script>
   <script src="similares_lejanos.js?v=1"></script>
   <script src="estrategia_pj1.js?v=1"></script>
@@ -618,6 +648,7 @@
   <script src="estrategia_hombre_colgado.js?v=1"></script>
   <script src="estrategia_envolvente.js?v=1"></script>
   <script src="estrategia_nube_oscura.js?v=1"></script>
+  <script src="estrategia_penetrante.js?v=1"></script>
   <script>
     // Cuadrícula de estrategias: deja abierto un solo panel y resalta su botón.
     // Va DESPUÉS de los estrategia_xx.js, que son los que abren y cierran cada panel.
