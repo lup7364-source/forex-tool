@@ -36,8 +36,8 @@
 
   const MAX_VELAS_ADELANTE = 200;
   const VELAS_EXTRA_DESPUES = 3; // velas que se muestran después de la que cerró el punto
-  const AMBIGUO_ES_SL = ["PJ1", "DD", "FB", "SB", "BB", "RB", "IRB", "MT"];
-  const ESTRATEGIAS_10_PIPS = ["PJ1", "DD", "FB", "SB", "BB", "RB", "IRB", "MT"]; // TP y SL fijos desde el cierre de la vela de señal
+  const AMBIGUO_ES_SL = ["PJ1", "DD", "FB", "SB", "BB", "RB", "IRB", "MT", "HC"];
+  const ESTRATEGIAS_10_PIPS = ["PJ1", "DD", "FB", "SB", "BB", "RB", "IRB", "MT", "HC"]; // TP y SL fijos desde el cierre de la vela de señal
   const PIPS_OBJETIVO = 10;
 
   const VERDE = { relleno: "#16A34A", borde: "#15803D" };
@@ -339,7 +339,7 @@
       }
 
       // Martillo: en compras es la propia vela de entrada; en ventas, la anterior (hombre colgado)
-      if (punto.estrategia === "MT" && punto.detalle && indiceEntrada >= 0) {
+      if ((punto.estrategia === "MT" || punto.estrategia === "HC") && punto.detalle && indiceEntrada >= 0) {
         if (punto.detalle.patron === -1) {
           const v = rangoVelasDetalle[indiceEntrada - 1];
           if (v) patron.set(v.timestamp, "senal");

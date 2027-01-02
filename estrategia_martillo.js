@@ -1,4 +1,4 @@
-// Botón "Estrategia Martillo" (Martillo y Hombre colgado) de la página principal.
+// Botón "Estrategia Martillo" (Martillo, solo compras) de la página principal.
 //
 // Muestra el porcentaje de éxito y la lista de puntos de la estrategia Martillo
 // (TP 10 pips / SL 10 pips). Incluye las señales del historial y las nuevas.

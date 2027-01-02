@@ -65,7 +65,8 @@ def punto(vela, direccion, detalle):
 def senales_mt(velas):
     """Lista de (índice de entrada, dirección, posición del patrón respecto a la entrada)."""
     return [(s["entrada"], s["direccion"], {"patron": s["patron"] - s["entrada"]})
-            for s in mt.detectar(velas)]
+            for s in mt.detectar(velas)
+            if s["direccion"] == "buy"]  # las ventas son de la estrategia Hombre colgado
 
 
 def puntos_existentes():
