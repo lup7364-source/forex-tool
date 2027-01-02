@@ -36,8 +36,8 @@
 
   const MAX_VELAS_ADELANTE = 200;
   const VELAS_EXTRA_DESPUES = 3; // velas que se muestran después de la que cerró el punto
-  const AMBIGUO_ES_SL = ["PJ1", "DD", "FB", "SB", "BB", "RB", "IRB", "MT", "HC"];
-  const ESTRATEGIAS_10_PIPS = ["PJ1", "DD", "FB", "SB", "BB", "RB", "IRB", "MT", "HC"]; // TP y SL fijos desde el cierre de la vela de señal
+  const AMBIGUO_ES_SL = ["PJ1", "DD", "FB", "SB", "BB", "RB", "IRB", "MT", "HC", "EV"];
+  const ESTRATEGIAS_10_PIPS = ["PJ1", "DD", "FB", "SB", "BB", "RB", "IRB", "MT", "HC", "EV"]; // TP y SL fijos desde el cierre de la vela de señal
   const PIPS_OBJETIVO = 10;
 
   const VERDE = { relleno: "#16A34A", borde: "#15803D" };
@@ -349,6 +349,14 @@
         } else {
           lineas.push(`${escapar(nombre)}: la vela amarilla es el martillo.`);
         }
+      }
+
+      // Envolvente: la 1.ª vela del patrón es la anterior a la de entrada
+      if (punto.estrategia === "EV" && indiceEntrada > 0) {
+        patron.set(rangoVelasDetalle[indiceEntrada - 1].timestamp, "senal");
+        lineas.push(
+          `<span style="color:${NARANJA.relleno}">■</span> ${escapar(nombre)}: 1.ª vela (naranja); la vela amarilla la envuelve.`
+        );
       }
 
       // Velas que formaron la señal DD
