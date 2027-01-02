@@ -46,6 +46,11 @@ on:
         type: boolean
         required: false
         default: false
+      martillo_historial:
+        description: "Estrategia Martillo: guardar en points las señales de TODO el historial de velas (sin avisos de Telegram)"
+        type: boolean
+        required: false
+        default: false
 
 # Evita que dos corridas se pisen entre sí
 concurrency:
@@ -192,6 +197,22 @@ jobs:
             python detectar_irb.py --historial
           else
             python detectar_irb.py
+          fi
+
+      # Estrategia Martillo / Hombre colgado: guarda sus señales en points y avisa por Telegram.
+      - name: Ejecutar detectar_martillo.py
+        if: ${{ !cancelled() }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          MARTILLO_HISTORIAL: ${{ inputs.martillo_historial }}
+        run: |
+          if [ "$MARTILLO_HISTORIAL" = "true" ]; then
+            python detectar_martillo.py --historial
+          else
+            python detectar_martillo.py
           fi
 
       - name: Ejecutar evaluar_resultados.py

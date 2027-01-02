@@ -36,8 +36,8 @@
 
   const MAX_VELAS_ADELANTE = 200;
   const VELAS_EXTRA_DESPUES = 3; // velas que se muestran después de la que cerró el punto
-  const AMBIGUO_ES_SL = ["PJ1", "DD", "FB", "SB", "BB", "RB", "IRB"];
-  const ESTRATEGIAS_10_PIPS = ["PJ1", "DD", "FB", "SB", "BB", "RB", "IRB"]; // TP y SL fijos desde el cierre de la vela de señal
+  const AMBIGUO_ES_SL = ["PJ1", "DD", "FB", "SB", "BB", "RB", "IRB", "MT"];
+  const ESTRATEGIAS_10_PIPS = ["PJ1", "DD", "FB", "SB", "BB", "RB", "IRB", "MT"]; // TP y SL fijos desde el cierre de la vela de señal
   const PIPS_OBJETIVO = 10;
 
   const VERDE = { relleno: "#16A34A", borde: "#15803D" };
@@ -336,6 +336,19 @@
             `rango ${Number(d.suelo).toFixed(5)} – ${Number(d.techo).toFixed(5)} · ` +
             `<span style="color:${NARANJA.relleno}">■</span> vela gatillo (naranja); la vela amarilla rompe la caja.`
         );
+      }
+
+      // Martillo: en compras es la propia vela de entrada; en ventas, la anterior (hombre colgado)
+      if (punto.estrategia === "MT" && punto.detalle && indiceEntrada >= 0) {
+        if (punto.detalle.patron === -1) {
+          const v = rangoVelasDetalle[indiceEntrada - 1];
+          if (v) patron.set(v.timestamp, "senal");
+          lineas.push(
+            `<span style="color:${NARANJA.relleno}">■</span> ${escapar(nombre)}: hombre colgado (naranja); la vela amarilla lo confirma.`
+          );
+        } else {
+          lineas.push(`${escapar(nombre)}: la vela amarilla es el martillo.`);
+        }
       }
 
       // Velas que formaron la señal DD
